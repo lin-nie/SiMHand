@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SiMHand: Mining Similar Hands for Large-Scale 3D Hand Pose Pre-training</title>
+<meta name="description" content="SiMHand (ICLR 2025): contrastive pre-training for 3D hand pose estimation that pairs similar hands from different videos, mined from 2.0M in-the-wild hand images.">
+<link rel="canonical" href="https://lin-nie.github.io/SiMHand/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SiMHand">
+<meta property="og:url" content="https://lin-nie.github.io/SiMHand/">
+<meta property="og:title" content="SiMHand: Mining Similar Hands for Large-Scale 3D Hand Pose Pre-training (ICLR 2025)">
+<meta property="og:description" content="A similar hand from another video beats an augmented copy of the same hand. Contrastive pre-training on 2.0M in-the-wild hand images.">
+<meta property="og:image" content="https://lin-nie.github.io/SiMHand/static/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SiMHand, ICLR 2025, over a wall of real hand photos">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23187fc2'/><text x='50' y='68' font-size='54' text-anchor='middle' font-family='Arial' font-weight='700' fill='%23f9be00'>S</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#111;--soft:#374151;--mute:#6b7280;--line:#e5e7eb;--blue:#187fc2;--yel:#f9be00;--green:#16a34a;--gray:#8a93a2;--bg2:#f7f8fa}
+*{margin:0;padding:0;box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;font-size:16px;color:var(--ink);background:#fff;line-height:1.65;overflow-x:clip}
+sup{display:inline;font-size:.65em;position:relative;top:-.45em;line-height:0}
+a{color:var(--blue)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+.section{padding:88px 0}
+.sec-title{font-size:clamp(1.7rem,2.2vw,2.4rem);font-weight:700;line-height:1.15;margin-bottom:18px}
+.sec-title::after{content:'';display:block;width:48px;height:4px;background:var(--blue);border-radius:2px;margin-top:12px}
+.lead{font-size:clamp(1rem,1.05vw,1.15rem);color:var(--soft);max-width:880px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.intro{position:relative;height:180vh;height:180svh;--hero-p:0;--hero-fit:1;background:#000;color:#fff}
+.intro-stick{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#wall{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.intro-shade{position:absolute;inset:0;pointer-events:none;opacity:var(--hero-p);background:linear-gradient(180deg,rgba(4,6,10,.62) 0%,rgba(4,6,10,.52) 40%,rgba(4,6,10,.74) 100%)}
+.intro-c{position:relative;z-index:2;text-align:center;max-width:1120px;padding:20px 24px;opacity:var(--hero-p);transform:translateY(calc((1 - var(--hero-p)) * 28px)) scale(var(--hero-fit));pointer-events:none}
+.intro.hero-shown .intro-c{pointer-events:auto}
+.iclr{display:table;margin:0 auto clamp(4px,.6vw,12px);padding:clamp(5px,.45vw,9px) clamp(12px,1vw,20px);border-radius:999px;line-height:0;border:1.5px solid transparent;background:linear-gradient(rgba(8,10,14,.74),rgba(8,10,14,.74)) padding-box,linear-gradient(90deg,#CAE31C,#60C332 50%,#58C9ED) border-box;box-shadow:0 2px 16px rgba(0,0,0,.5);transition:transform .25s,box-shadow .25s}
+.iclr:hover{transform:translateY(-2px);box-shadow:0 6px 22px rgba(0,0,0,.6)}
+.iclr svg{display:block;height:clamp(28px,2.7vw,50px);width:auto;overflow:visible}
+.iclr .px{transform-box:fill-box;transform-origin:center}
+.iclr.armed:not(.go) .px{opacity:0}
+.iclr.go .px{animation:px-fly .95s cubic-bezier(.22,.8,.3,1) var(--t) both,px-glow 3s ease-in-out calc(var(--t) + 1.6s + var(--g)) infinite}
+@keyframes px-fly{0%{transform:translate(var(--dx),var(--dy)) scale(.35);opacity:0}12%{opacity:1}55%{transform:translate(calc(var(--dx)*.42),calc(var(--dy)*.42 - 24px)) scale(.9)}100%{transform:none;opacity:1}}
+@keyframes px-glow{0%,100%{opacity:1}50%{opacity:.68}}
+.hero-h1{font-weight:800;font-size:clamp(5rem,15vw,10rem);letter-spacing:-.03em;line-height:1;color:var(--yel);-webkit-text-stroke:15px #000;paint-order:stroke fill}
+.subtitle{font-size:clamp(1.4rem,3.2vw,2.6rem);font-weight:700;color:var(--blue);-webkit-text-stroke:10px #000;paint-order:stroke fill;margin-top:14px;line-height:1.4}
+.subtitle span{display:block;text-wrap:balance}
+.authors{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 2.2em;margin:28px auto 8px;max-width:1000px}
+.author-pill{display:inline-flex;align-items:baseline;font-size:1.56rem;color:#fff;font-weight:600;-webkit-text-stroke:7px #000;paint-order:stroke fill;white-space:nowrap}
+.author-pill a{color:inherit;text-decoration:none}
+.author-pill a:hover{text-decoration:underline}
+.author-pill sup{font-size:.58em;margin-left:1px;color:rgba(165,195,230,.75)}
+.affil{margin:10px auto 0;line-height:2}
+.affil-item{font-size:1.56rem;color:#fff;opacity:.65;white-space:nowrap;padding:0 10px;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.affil-item sup{font-size:.65em;margin-right:2px}
+.affil-logos{display:flex;justify-content:center;align-items:center;gap:clamp(40px,5.5vw,96px);margin:clamp(12px,1.3vw,20px) auto 0}
+.affil-logos img{display:block;width:auto;height:clamp(30px,2.6vw,44px);opacity:.9;filter:drop-shadow(0 1px 6px rgba(0,0,0,.6))}
+.footnote{font-size:.85rem;color:rgba(255,255,255,.5);margin-top:12px;font-style:italic;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.links{margin-top:24px;display:flex;gap:20px;justify-content:center;flex-wrap:wrap}
+.links a{display:inline-flex;align-items:center;gap:6px;padding:clamp(5px,.6vw,14px) clamp(10px,1.2vw,26px);border-radius:999px;font-size:1.56rem;font-weight:500;text-decoration:none;transition:all .2s;border:2.5px solid rgba(255,255,255,.45);color:#fff;background:rgba(255,255,255,.12);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.links a:hover,.links a:focus-visible{background:rgba(255,255,255,.26);border-color:rgba(255,255,255,.8);outline:none}
+.links .br{flex-basis:100%;height:0}
+.links svg{height:1.2em;width:auto;flex:none;margin-right:1px}
+.links svg.mono{fill:currentColor;height:1.05em}
+.wall-hint{position:absolute;left:50%;bottom:calc(3vh + 70px);transform:translateX(-50%);z-index:2;width:max-content;max-width:92vw;text-align:center;font-size:clamp(.95rem,1.15vw,1.25rem);font-weight:600;color:#fff;opacity:calc(1 - var(--hero-p) * 3);pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.8),0 0 18px rgba(0,0,0,.7)}
+.wall-hint b{color:#4ade80}
+.scrollcue{position:absolute;bottom:3vh;left:50%;transform:translateX(-50%);z-index:2;color:#fff;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;user-select:none;text-decoration:none;opacity:calc(1 - var(--hero-p) * 3)}
+.intro.hero-shown .scrollcue{pointer-events:none}
+.scrollcue::before{content:'';position:absolute;inset:-20px -44px -16px;z-index:-1;pointer-events:none;background:radial-gradient(closest-side,rgba(0,0,0,.5),rgba(0,0,0,.28) 60%,rgba(0,0,0,0))}
+.scrollcue-text{font-size:clamp(.72rem,.8vw,1rem);font-weight:600;letter-spacing:.32em;padding-left:.32em;text-transform:uppercase;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.6),0 0 16px rgba(0,0,0,.5)}
+.scrollcue-arrow{font-size:clamp(.9rem,1.1vw,1.4rem);opacity:.85;animation:cue 2.2s ease-in-out infinite}
+@keyframes cue{0%,100%{transform:translateY(0)}50%{transform:translateY(.6vh)}}
+@media (max-width:720px){
+  .authors{gap:4px 1em;margin:22px auto 6px}
+  .author-pill{font-size:1.12rem;-webkit-text-stroke:5px #000}
+  .affil-item{font-size:1.05rem}
+  .affil-logos{gap:32px;margin-top:10px}.affil-logos img{height:26px}
+  .links{gap:8px}.links a{font-size:1rem}
+  .iclr svg{height:26px}
+}
+@media (prefers-reduced-motion:reduce){.intro-c{transform:scale(var(--hero-fit))}}
+</style>
+<header class="intro" id="top">
+  <div class="intro-stick" id="stick">
+    <canvas id="wall" aria-label="A wall of real hand photos; each hand is linked to its most similar hand from another video"></canvas>
+    <div class="intro-shade"></div>
+    <div class="intro-c" id="introC">
+      <a class="iclr" id="iclr" href="https://iclr.cc/Conferences/2025" aria-label="ICLR 2025" title="ICLR 2025"><svg viewBox="0 0 427.17 84.35" width="427" height="84" aria-hidden="true" focusable="false">
+<defs><linearGradient id="iclrB" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-35.480942,39.171368,39.171368,35.480942,44.017578,24.541992)"><stop offset="0" stop-color="#58c9ed"/><stop offset=".149313" stop-color="#58c9ed"/><stop offset=".469817" stop-color="#60c332"/><stop offset=".828086" stop-color="#cae31c"/><stop offset="1" stop-color="#cae31c"/></linearGradient></defs>
+<g transform="matrix(1.3333333,0,0,-1.3333333,3.1866667,105.18409)">
+<path class="cloud" fill="url(#iclrB)" d="m 14.723,46.304 4.631,-0.002 v 3.947 l 4.903,4.904 h 6.391 v 7.076 h -7.075 l -0.001,-6.391 -4.905,-4.904 h -3.944 z m -2.041,14.804 v 1.851 L 10.83,62.958 V 61.537 L 9.249,59.955 6.299,59.954 6.298,56.577 h 3.379 l 0.002,2.949 1.58,1.582 z m 28.936,-18.667 2.23,2.231 h 2.004 v 2.608 h -2.608 v -2.004 l -2.231,-2.23 -4.158,-0.002 v -4.76 l 4.763,10e-4 z m 6.538,-10.339 v 4.761 h -4.76 l -0.002,-4.158 -2.23,-2.23 H 39.16 v -2.609 h 2.611 v 2.005 l 2.228,2.23 z M 4.774,47.112 2.976,45.316 H 1.36 v -2.105 l 2.104,0.001 v 1.616 l 1.799,1.798 h 3.35 v 3.84 H 4.775 Z m 14.675,-12.67 -2.526,-2.527 h -4.71 v -5.394 h 5.393 l 0.002,4.709 2.528,2.529 h 2.268 l 0.001,2.954 h -2.956 z m 8.727,-2.439 -2.527,-2.526 h -2.268 l -0.002,-2.956 h 2.956 v 2.271 l 2.526,2.527 h 4.71 v 5.394 H 28.178 Z M 40.384,51.717 34.71,51.715 v -4.987 l -2.571,-2.572 h -3.945 v -4.631 h 4.63 v 3.946 l 2.571,2.571 h 4.989 z m -9.199,-5.016 v 4.978 l 3.051,3.051 h 5.374 v 6.061 L 33.552,60.79 V 55.416 L 30.499,52.363 H 25.521 V 47.388 L 22.578,44.441 H 19.682 L 19.68,40.859 h 3.582 v 2.898 l 2.945,2.944 z M 19.158,72.704 h -1.25 v -1.251 h 1.25 z m -2.221,-4.355 h -3.1 V 65.25 l 3.1,0.001 z m -3.935,3.139 h -2.299 v -2.299 h 2.299 z m 33.38,-43.944 h 2.112 v 2.113 H 46.382 Z M 12.685,44.417 h -2.111 v -2.111 h 2.111 z m 5.34,10.904 h -2.11 v -2.11 h 2.11 z m 5.651,14.384 h -4.342 v -4.344 h 4.342 z m 11.272,-2.017 h -4.205 v -4.204 h 4.205 z M 20.736,62.935 H 15.172 V 57.37 l 5.564,0.001 z M 48.477,51.903 45.681,51.901 v -2.794 l 2.796,10e-4 z m -4.875,5.463 -2.247,-10e-4 -10e-4,-2.247 h 2.248 z M 28.71,67.569 h -2.741 v -2.741 l 2.741,10e-4 z M 12.47,54.233 H 10.148 V 51.912 H 12.47 Z M 39.545,35.362 h -2.32 l -0.002,-2.323 h 2.324 z"/>
+<path fill="#fff" d="m 59.051,31.396 h -2.965 v 2.966 h 2.965 z m -4.48,13.482 h -1.606 v 1.606 l 1.606,10e-4 z m -5.843,15.027 h -2.842 v 2.841 h 2.842 z m -7.684,7.766 h -1.653 v 1.651 h 1.653 z M 66.872,37.54 c -3.761,3.601 -0.976,3.62 -0.902,5.838 0.076,2.217 -1.781,2.631 -1.781,2.631 0.803,1.887 0.903,2.323 0.903,2.323 -1.705,1.303 -2.006,2.91 -2.006,2.91 1.704,2.607 2.904,5.602 2.904,5.602 0,0 -11.263,3.608 -15.514,6.334 -1.604,0.666 -1.203,3.145 -1.203,3.145 -11.034,14.144 -27.564,7.022 -27.564,7.022 v -0.402 c 0,0 1.256,-0.15 3.251,-0.709 l 2.768,-0.002 v -0.906 c 1.014,-0.381 2.113,-0.845 3.265,-1.411 h 6.52 L 37.511,65.78 c 0.708,-0.566 1.413,-1.176 2.109,-1.833 h 3.601 l 0.001,-3.983 c 0.889,-1.153 1.742,-2.407 2.54,-3.774 0.494,-0.773 0.951,-1.545 1.381,-2.32 h 3.234 v -4.543 l 2.588,-0.002 v -2.84 l -1.296,-0.018 c 0,0 0.014,-3.034 0.015,-4.498 L 48.24,41.968 v -3.497 h 3.498 v 3.406 H 55.24 V 35.264 H 52.632 C 53.275,26.02 50.98,19.376 50.98,19.376 c 1.405,3.913 5.116,7.173 10.201,8.997 4.788,1.715 9.454,5.566 5.691,9.167"/>
+<path fill="#fff" d="M 86.615,64.836 H 96.916 V 34.454 H 86.615 Z"/>
+<path fill="#fff" transform="translate(126.4346,46.8887)" d="m 0,0 9.008,-2.486 c -0.606,-2.309 -1.559,-4.236 -2.86,-5.783 -1.3,-1.547 -2.915,-2.714 -4.843,-3.502 -1.929,-0.788 -4.383,-1.182 -7.363,-1.182 -3.615,0 -6.568,0.48 -8.86,1.439 -2.292,0.96 -4.269,2.648 -5.934,5.065 -1.664,2.416 -2.495,5.509 -2.495,9.278 0,5.026 1.463,8.889 4.39,11.588 2.928,2.699 7.068,4.049 12.423,4.049 4.189,0 7.483,-0.774 9.881,-2.321 C 5.744,14.597 7.525,12.221 8.69,9.016 L -0.386,7.171 c -0.317,0.926 -0.65,1.602 -0.998,2.031 -0.575,0.718 -1.278,1.271 -2.11,1.657 -0.832,0.387 -1.763,0.581 -2.791,0.581 -2.329,0 -4.114,-0.856 -5.355,-2.567 -0.937,-1.269 -1.406,-3.264 -1.406,-5.981 0,-3.369 0.56,-5.676 1.679,-6.925 1.119,-1.248 2.692,-1.873 4.72,-1.873 1.965,0 3.452,0.504 4.458,1.512 C -1.184,-3.385 -0.454,-1.92 0,0"/>
+<path fill="#fff" transform="translate(140.4336,64.8364)" d="m 0,0 h 10.278 v -22.901 h 16.041 v -7.481 H 0 Z"/>
+<path fill="#fff" transform="translate(181.8877,52.5264)" d="M 0,0 H 4.333 C 4.802,0 5.71,0.138 7.056,0.414 7.736,0.538 8.293,0.856 8.724,1.368 9.155,1.878 9.37,2.466 9.37,3.13 9.37,4.11 9.03,4.862 8.35,5.388 7.669,5.913 6.391,6.176 4.515,6.176 H 0 Z M -10.324,-18.072 V 12.31 H 6.807 c 3.176,0 5.604,-0.248 7.283,-0.746 1.679,-0.497 3.032,-1.419 4.061,-2.767 1.029,-1.347 1.543,-2.987 1.543,-4.921 0,-1.687 -0.393,-3.141 -1.18,-4.363 -0.787,-1.223 -1.87,-2.215 -3.247,-2.975 -0.877,-0.483 -2.081,-0.884 -3.61,-1.201 1.225,-0.374 2.116,-0.747 2.676,-1.12 0.378,-0.249 0.926,-0.782 1.644,-1.598 0.717,-0.815 1.198,-1.445 1.439,-1.888 l 4.978,-8.803 H 10.78 l -5.494,9.284 c -0.695,1.203 -1.315,1.982 -1.86,2.342 -0.741,0.47 -1.581,0.705 -2.519,0.705 H 0 v -12.331 z"/>
+<path fill="#fff" transform="translate(204.8115,29.8291)" d="m 0,0 h -118.375 c -0.276,0 -0.5,0.224 -0.5,0.5 0,0.276 0.224,0.5 0.5,0.5 H 0 C 0.276,1 0.5,0.776 0.5,0.5 0.5,0.224 0.276,0 0,0"/>
+</g>
+<g class="yr"><rect class="px" x="289.65" y="25.10" width="4.63" height="4.63" rx=".7" fill="#58C9ED" style="--dx:-324.8px;--dy:13.1px;--t:0.100s;--g:0.00s"/><rect class="px" x="289.65" y="54.04" width="4.63" height="4.63" rx=".7" fill="#58C9ED" style="--dx:-311.2px;--dy:-30.9px;--t:0.125s;--g:0.00s"/><rect class="px" x="295.44" y="19.31" width="4.63" height="4.63" rx=".7" fill="#59C8DC" style="--dx:-230.1px;--dy:43.5px;--t:0.151s;--g:0.05s"/><rect class="px" x="295.44" y="48.25" width="4.63" height="4.63" rx=".7" fill="#59C8DC" style="--dx:-326.9px;--dy:-40.9px;--t:0.176s;--g:0.05s"/><rect class="px" x="295.44" y="54.04" width="4.63" height="4.63" rx=".7" fill="#59C8DC" style="--dx:-298.1px;--dy:-43.0px;--t:0.202s;--g:0.05s"/><rect class="px" x="301.23" y="19.31" width="4.63" height="4.63" rx=".7" fill="#59C8CB" style="--dx:-360.4px;--dy:44.3px;--t:0.227s;--g:0.11s"/><rect class="px" x="301.23" y="42.46" width="4.63" height="4.63" rx=".7" fill="#59C8CB" style="--dx:-246.9px;--dy:-42.4px;--t:0.252s;--g:0.11s"/><rect class="px" x="301.23" y="54.04" width="4.63" height="4.63" rx=".7" fill="#59C8CB" style="--dx:-234.7px;--dy:0.5px;--t:0.278s;--g:0.11s"/><rect class="px" x="307.01" y="19.31" width="4.63" height="4.63" rx=".7" fill="#5AC7BA" style="--dx:-362.4px;--dy:-28.9px;--t:0.303s;--g:0.16s"/><rect class="px" x="307.01" y="36.68" width="4.63" height="4.63" rx=".7" fill="#5AC7BA" style="--dx:-262.2px;--dy:18.9px;--t:0.329s;--g:0.16s"/><rect class="px" x="307.01" y="54.04" width="4.63" height="4.63" rx=".7" fill="#5AC7BA" style="--dx:-396.8px;--dy:40.4px;--t:0.354s;--g:0.16s"/><rect class="px" x="312.80" y="25.10" width="4.63" height="4.63" rx=".7" fill="#5BC7A9" style="--dx:-338.6px;--dy:38.7px;--t:0.379s;--g:0.22s"/><rect class="px" x="312.80" y="30.89" width="4.63" height="4.63" rx=".7" fill="#5BC7A9" style="--dx:-290.3px;--dy:37.8px;--t:0.405s;--g:0.22s"/><rect class="px" x="312.80" y="54.04" width="4.63" height="4.63" rx=".7" fill="#5BC7A9" style="--dx:-331.3px;--dy:3.8px;--t:0.430s;--g:0.22s"/><rect class="px" x="324.37" y="25.10" width="4.63" height="4.63" rx=".7" fill="#5CC687" style="--dx:-265.4px;--dy:-24.4px;--t:0.456s;--g:0.33s"/><rect class="px" x="324.37" y="30.89" width="4.63" height="4.63" rx=".7" fill="#5CC687" style="--dx:-235.5px;--dy:26.0px;--t:0.481s;--g:0.33s"/><rect class="px" x="324.37" y="36.68" width="4.63" height="4.63" rx=".7" fill="#5CC687" style="--dx:-324.0px;--dy:-12.8px;--t:0.506s;--g:0.33s"/><rect class="px" x="324.37" y="42.46" width="4.63" height="4.63" rx=".7" fill="#5CC687" style="--dx:-398.0px;--dy:-4.2px;--t:0.532s;--g:0.33s"/><rect class="px" x="324.37" y="48.25" width="4.63" height="4.63" rx=".7" fill="#5CC687" style="--dx:-277.2px;--dy:28.6px;--t:0.557s;--g:0.33s"/><rect class="px" x="330.16" y="19.31" width="4.63" height="4.63" rx=".7" fill="#5DC576" style="--dx:-328.1px;--dy:29.5px;--t:0.583s;--g:0.38s"/><rect class="px" x="330.16" y="54.04" width="4.63" height="4.63" rx=".7" fill="#5DC576" style="--dx:-285.1px;--dy:-5.5px;--t:0.608s;--g:0.38s"/><rect class="px" x="335.95" y="19.31" width="4.63" height="4.63" rx=".7" fill="#5EC565" style="--dx:-365.8px;--dy:-4.5px;--t:0.633s;--g:0.44s"/><rect class="px" x="335.95" y="54.04" width="4.63" height="4.63" rx=".7" fill="#5EC565" style="--dx:-347.4px;--dy:23.4px;--t:0.659s;--g:0.44s"/><rect class="px" x="341.73" y="19.31" width="4.63" height="4.63" rx=".7" fill="#5FC454" style="--dx:-325.7px;--dy:13.9px;--t:0.684s;--g:0.49s"/><rect class="px" x="341.73" y="54.04" width="4.63" height="4.63" rx=".7" fill="#5FC454" style="--dx:-329.9px;--dy:23.5px;--t:0.710s;--g:0.49s"/><rect class="px" x="347.52" y="25.10" width="4.63" height="4.63" rx=".7" fill="#5FC443" style="--dx:-375.4px;--dy:31.1px;--t:0.735s;--g:0.55s"/><rect class="px" x="347.52" y="30.89" width="4.63" height="4.63" rx=".7" fill="#5FC443" style="--dx:-288.5px;--dy:3.6px;--t:0.760s;--g:0.55s"/><rect class="px" x="347.52" y="36.68" width="4.63" height="4.63" rx=".7" fill="#5FC443" style="--dx:-331.9px;--dy:-32.0px;--t:0.786s;--g:0.55s"/><rect class="px" x="347.52" y="42.46" width="4.63" height="4.63" rx=".7" fill="#5FC443" style="--dx:-277.6px;--dy:-16.2px;--t:0.811s;--g:0.55s"/><rect class="px" x="347.52" y="48.25" width="4.63" height="4.63" rx=".7" fill="#5FC443" style="--dx:-291.4px;--dy:4.9px;--t:0.837s;--g:0.55s"/><rect class="px" x="359.10" y="25.10" width="4.63" height="4.63" rx=".7" fill="#6AC630" style="--dx:-343.3px;--dy:-21.4px;--t:0.862s;--g:0.65s"/><rect class="px" x="359.10" y="54.04" width="4.63" height="4.63" rx=".7" fill="#6AC630" style="--dx:-276.7px;--dy:12.4px;--t:0.887s;--g:0.65s"/><rect class="px" x="364.88" y="19.31" width="4.63" height="4.63" rx=".7" fill="#73C92E" style="--dx:-255.2px;--dy:-14.4px;--t:0.913s;--g:0.71s"/><rect class="px" x="364.88" y="48.25" width="4.63" height="4.63" rx=".7" fill="#73C92E" style="--dx:-354.1px;--dy:11.0px;--t:0.938s;--g:0.71s"/><rect class="px" x="364.88" y="54.04" width="4.63" height="4.63" rx=".7" fill="#73C92E" style="--dx:-367.9px;--dy:3.1px;--t:0.964s;--g:0.71s"/><rect class="px" x="370.67" y="19.31" width="4.63" height="4.63" rx=".7" fill="#7DCC2C" style="--dx:-327.1px;--dy:-0.3px;--t:0.989s;--g:0.76s"/><rect class="px" x="370.67" y="42.46" width="4.63" height="4.63" rx=".7" fill="#7DCC2C" style="--dx:-295.2px;--dy:-15.1px;--t:1.014s;--g:0.76s"/><rect class="px" x="370.67" y="54.04" width="4.63" height="4.63" rx=".7" fill="#7DCC2C" style="--dx:-271.9px;--dy:7.7px;--t:1.040s;--g:0.76s"/><rect class="px" x="376.46" y="19.31" width="4.63" height="4.63" rx=".7" fill="#87CF2A" style="--dx:-315.9px;--dy:6.3px;--t:1.065s;--g:0.82s"/><rect class="px" x="376.46" y="36.68" width="4.63" height="4.63" rx=".7" fill="#87CF2A" style="--dx:-346.9px;--dy:-27.9px;--t:1.091s;--g:0.82s"/><rect class="px" x="376.46" y="54.04" width="4.63" height="4.63" rx=".7" fill="#87CF2A" style="--dx:-264.8px;--dy:-33.7px;--t:1.116s;--g:0.82s"/><rect class="px" x="382.24" y="25.10" width="4.63" height="4.63" rx=".7" fill="#90D228" style="--dx:-305.4px;--dy:6.3px;--t:1.141s;--g:0.87s"/><rect class="px" x="382.24" y="30.89" width="4.63" height="4.63" rx=".7" fill="#90D228" style="--dx:-360.0px;--dy:-23.0px;--t:1.167s;--g:0.87s"/><rect class="px" x="382.24" y="54.04" width="4.63" height="4.63" rx=".7" fill="#90D228" style="--dx:-231.9px;--dy:7.1px;--t:1.192s;--g:0.87s"/><rect class="px" x="393.82" y="19.31" width="4.63" height="4.63" rx=".7" fill="#A3D724" style="--dx:-263.2px;--dy:-33.8px;--t:1.218s;--g:0.98s"/><rect class="px" x="393.82" y="25.10" width="4.63" height="4.63" rx=".7" fill="#A3D724" style="--dx:-259.3px;--dy:16.3px;--t:1.243s;--g:0.98s"/><rect class="px" x="393.82" y="30.89" width="4.63" height="4.63" rx=".7" fill="#A3D724" style="--dx:-354.3px;--dy:-22.9px;--t:1.268s;--g:0.98s"/><rect class="px" x="393.82" y="48.25" width="4.63" height="4.63" rx=".7" fill="#A3D724" style="--dx:-384.3px;--dy:-34.3px;--t:1.294s;--g:0.98s"/><rect class="px" x="399.61" y="19.31" width="4.63" height="4.63" rx=".7" fill="#ADDA22" style="--dx:-336.8px;--dy:21.9px;--t:1.319s;--g:1.04s"/><rect class="px" x="399.61" y="30.89" width="4.63" height="4.63" rx=".7" fill="#ADDA22" style="--dx:-255.6px;--dy:41.0px;--t:1.345s;--g:1.04s"/><rect class="px" x="399.61" y="54.04" width="4.63" height="4.63" rx=".7" fill="#ADDA22" style="--dx:-269.0px;--dy:22.9px;--t:1.370s;--g:1.04s"/><rect class="px" x="405.39" y="19.31" width="4.63" height="4.63" rx=".7" fill="#B7DD20" style="--dx:-364.7px;--dy:-39.8px;--t:1.395s;--g:1.09s"/><rect class="px" x="405.39" y="30.89" width="4.63" height="4.63" rx=".7" fill="#B7DD20" style="--dx:-316.7px;--dy:-24.6px;--t:1.421s;--g:1.09s"/><rect class="px" x="405.39" y="54.04" width="4.63" height="4.63" rx=".7" fill="#B7DD20" style="--dx:-301.2px;--dy:27.4px;--t:1.446s;--g:1.09s"/><rect class="px" x="411.18" y="19.31" width="4.63" height="4.63" rx=".7" fill="#C0E01E" style="--dx:-366.2px;--dy:15.8px;--t:1.472s;--g:1.15s"/><rect class="px" x="411.18" y="30.89" width="4.63" height="4.63" rx=".7" fill="#C0E01E" style="--dx:-330.0px;--dy:-25.8px;--t:1.497s;--g:1.15s"/><rect class="px" x="411.18" y="54.04" width="4.63" height="4.63" rx=".7" fill="#C0E01E" style="--dx:-380.7px;--dy:-14.2px;--t:1.522s;--g:1.15s"/><rect class="px" x="416.97" y="19.31" width="4.63" height="4.63" rx=".7" fill="#CAE31C" style="--dx:-351.4px;--dy:1.0px;--t:1.548s;--g:1.20s"/><rect class="px" x="416.97" y="36.68" width="4.63" height="4.63" rx=".7" fill="#CAE31C" style="--dx:-292.8px;--dy:-2.8px;--t:1.573s;--g:1.20s"/><rect class="px" x="416.97" y="42.46" width="4.63" height="4.63" rx=".7" fill="#CAE31C" style="--dx:-274.2px;--dy:-40.8px;--t:1.599s;--g:1.20s"/><rect class="px" x="416.97" y="48.25" width="4.63" height="4.63" rx=".7" fill="#CAE31C" style="--dx:-388.3px;--dy:-18.4px;--t:1.624s;--g:1.20s"/></g>
+</svg></a>
+      <h1 class="hero-h1">SiMHand</h1>
+      <p class="subtitle"><span>Mining Similar Hands for Large-Scale</span> <span>3D Hand Pose Pre-training</span></p>
+      <div class="authors">
+        <span class="author-pill"><a href="https://lin-nie.github.io/">Nie Lin</a><sup>*</sup></span>
+        <span class="author-pill"><a href="https://tkhkaeio.github.io/">Takehiko Ohkawa</a><sup>*</sup></span>
+        <span class="author-pill"><a href="https://hyf015.github.io/">Yifei Huang</a></span>
+        <span class="author-pill"><a href="https://mf-zhang.github.io/">Mingfang Zhang</a></span>
+        <span class="author-pill"><a href="https://cai-mj.github.io/">Minjie Cai</a></span>
+        <span class="author-pill">Ming Li</span>
+        <span class="author-pill"><a href="https://rfuruta.github.io/">Ryosuke Furuta</a></span>
+        <span class="author-pill"><a href="https://sites.google.com/ut-vision.org/ysato/">Yoichi Sato</a></span>
+      </div>
+      <div class="affil"><span class="affil-item">The University of Tokyo</span></div>
+      <div class="affil-logos">
+        <img src="static/img/logo-utokyo.svg" alt="The University of Tokyo" width="204" height="49">
+      </div>
+      <p class="footnote">*Equal contribution</p>
+      <nav class="links" aria-label="Paper links">
+        <a href="https://arxiv.org/abs/2502.15251"><svg class="iclr-ico" viewBox="4.0 -3.1 94.4 83.5" aria-hidden="true" focusable="false"><defs><linearGradient id="iclrI1" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-35.480942,39.171368,39.171368,35.480942,44.017578,24.541992)"><stop offset="0" stop-color="#58c9ed"/><stop offset=".149313" stop-color="#58c9ed"/><stop offset=".469817" stop-color="#60c332"/><stop offset=".828086" stop-color="#cae31c"/><stop offset="1" stop-color="#cae31c"/></linearGradient></defs><g transform="matrix(1.3333333,0,0,-1.3333333,3.1866667,105.18409)"><path fill="url(#iclrI1)" d="m 14.723,46.304 4.631,-0.002 v 3.947 l 4.903,4.904 h 6.391 v 7.076 h -7.075 l -0.001,-6.391 -4.905,-4.904 h -3.944 z m -2.041,14.804 v 1.851 L 10.83,62.958 V 61.537 L 9.249,59.955 6.299,59.954 6.298,56.577 h 3.379 l 0.002,2.949 1.58,1.582 z m 28.936,-18.667 2.23,2.231 h 2.004 v 2.608 h -2.608 v -2.004 l -2.231,-2.23 -4.158,-0.002 v -4.76 l 4.763,10e-4 z m 6.538,-10.339 v 4.761 h -4.76 l -0.002,-4.158 -2.23,-2.23 H 39.16 v -2.609 h 2.611 v 2.005 l 2.228,2.23 z M 4.774,47.112 2.976,45.316 H 1.36 v -2.105 l 2.104,0.001 v 1.616 l 1.799,1.798 h 3.35 v 3.84 H 4.775 Z m 14.675,-12.67 -2.526,-2.527 h -4.71 v -5.394 h 5.393 l 0.002,4.709 2.528,2.529 h 2.268 l 0.001,2.954 h -2.956 z m 8.727,-2.439 -2.527,-2.526 h -2.268 l -0.002,-2.956 h 2.956 v 2.271 l 2.526,2.527 h 4.71 v 5.394 H 28.178 Z M 40.384,51.717 34.71,51.715 v -4.987 l -2.571,-2.572 h -3.945 v -4.631 h 4.63 v 3.946 l 2.571,2.571 h 4.989 z m -9.199,-5.016 v 4.978 l 3.051,3.051 h 5.374 v 6.061 L 33.552,60.79 V 55.416 L 30.499,52.363 H 25.521 V 47.388 L 22.578,44.441 H 19.682 L 19.68,40.859 h 3.582 v 2.898 l 2.945,2.944 z M 19.158,72.704 h -1.25 v -1.251 h 1.25 z m -2.221,-4.355 h -3.1 V 65.25 l 3.1,0.001 z m -3.935,3.139 h -2.299 v -2.299 h 2.299 z m 33.38,-43.944 h 2.112 v 2.113 H 46.382 Z M 12.685,44.417 h -2.111 v -2.111 h 2.111 z m 5.34,10.904 h -2.11 v -2.11 h 2.11 z m 5.651,14.384 h -4.342 v -4.344 h 4.342 z m 11.272,-2.017 h -4.205 v -4.204 h 4.205 z M 20.736,62.935 H 15.172 V 57.37 l 5.564,0.001 z M 48.477,51.903 45.681,51.901 v -2.794 l 2.796,10e-4 z m -4.875,5.463 -2.247,-10e-4 -10e-4,-2.247 h 2.248 z M 28.71,67.569 h -2.741 v -2.741 l 2.741,10e-4 z M 12.47,54.233 H 10.148 V 51.912 H 12.47 Z M 39.545,35.362 h -2.32 l -0.002,-2.323 h 2.324 z"/><path fill="#fff" d="m 59.051,31.396 h -2.965 v 2.966 h 2.965 z m -4.48,13.482 h -1.606 v 1.606 l 1.606,10e-4 z m -5.843,15.027 h -2.842 v 2.841 h 2.842 z m -7.684,7.766 h -1.653 v 1.651 h 1.653 z M 66.872,37.54 c -3.761,3.601 -0.976,3.62 -0.902,5.838 0.076,2.217 -1.781,2.631 -1.781,2.631 0.803,1.887 0.903,2.323 0.903,2.323 -1.705,1.303 -2.006,2.91 -2.006,2.91 1.704,2.607 2.904,5.602 2.904,5.602 0,0 -11.263,3.608 -15.514,6.334 -1.604,0.666 -1.203,3.145 -1.203,3.145 -11.034,14.144 -27.564,7.022 -27.564,7.022 v -0.402 c 0,0 1.256,-0.15 3.251,-0.709 l 2.768,-0.002 v -0.906 c 1.014,-0.381 2.113,-0.845 3.265,-1.411 h 6.52 L 37.511,65.78 c 0.708,-0.566 1.413,-1.176 2.109,-1.833 h 3.601 l 0.001,-3.983 c 0.889,-1.153 1.742,-2.407 2.54,-3.774 0.494,-0.773 0.951,-1.545 1.381,-2.32 h 3.234 v -4.543 l 2.588,-0.002 v -2.84 l -1.296,-0.018 c 0,0 0.014,-3.034 0.015,-4.498 L 48.24,41.968 v -3.497 h 3.498 v 3.406 H 55.24 V 35.264 H 52.632 C 53.275,26.02 50.98,19.376 50.98,19.376 c 1.405,3.913 5.116,7.173 10.201,8.997 4.788,1.715 9.454,5.566 5.691,9.167"/></g></svg> Paper</a>
+        <a href="https://openreview.net/forum?id=96jZFqM5E0" title="The paper at ICLR 2025, on OpenReview: reviews and discussion"><svg class="iclr-ico" viewBox="4.0 -3.1 94.4 83.5" aria-hidden="true" focusable="false"><defs><linearGradient id="iclrI2" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-35.480942,39.171368,39.171368,35.480942,44.017578,24.541992)"><stop offset="0" stop-color="#58c9ed"/><stop offset=".149313" stop-color="#58c9ed"/><stop offset=".469817" stop-color="#60c332"/><stop offset=".828086" stop-color="#cae31c"/><stop offset="1" stop-color="#cae31c"/></linearGradient></defs><g transform="matrix(1.3333333,0,0,-1.3333333,3.1866667,105.18409)"><path fill="url(#iclrI2)" d="m 14.723,46.304 4.631,-0.002 v 3.947 l 4.903,4.904 h 6.391 v 7.076 h -7.075 l -0.001,-6.391 -4.905,-4.904 h -3.944 z m -2.041,14.804 v 1.851 L 10.83,62.958 V 61.537 L 9.249,59.955 6.299,59.954 6.298,56.577 h 3.379 l 0.002,2.949 1.58,1.582 z m 28.936,-18.667 2.23,2.231 h 2.004 v 2.608 h -2.608 v -2.004 l -2.231,-2.23 -4.158,-0.002 v -4.76 l 4.763,10e-4 z m 6.538,-10.339 v 4.761 h -4.76 l -0.002,-4.158 -2.23,-2.23 H 39.16 v -2.609 h 2.611 v 2.005 l 2.228,2.23 z M 4.774,47.112 2.976,45.316 H 1.36 v -2.105 l 2.104,0.001 v 1.616 l 1.799,1.798 h 3.35 v 3.84 H 4.775 Z m 14.675,-12.67 -2.526,-2.527 h -4.71 v -5.394 h 5.393 l 0.002,4.709 2.528,2.529 h 2.268 l 0.001,2.954 h -2.956 z m 8.727,-2.439 -2.527,-2.526 h -2.268 l -0.002,-2.956 h 2.956 v 2.271 l 2.526,2.527 h 4.71 v 5.394 H 28.178 Z M 40.384,51.717 34.71,51.715 v -4.987 l -2.571,-2.572 h -3.945 v -4.631 h 4.63 v 3.946 l 2.571,2.571 h 4.989 z m -9.199,-5.016 v 4.978 l 3.051,3.051 h 5.374 v 6.061 L 33.552,60.79 V 55.416 L 30.499,52.363 H 25.521 V 47.388 L 22.578,44.441 H 19.682 L 19.68,40.859 h 3.582 v 2.898 l 2.945,2.944 z M 19.158,72.704 h -1.25 v -1.251 h 1.25 z m -2.221,-4.355 h -3.1 V 65.25 l 3.1,0.001 z m -3.935,3.139 h -2.299 v -2.299 h 2.299 z m 33.38,-43.944 h 2.112 v 2.113 H 46.382 Z M 12.685,44.417 h -2.111 v -2.111 h 2.111 z m 5.34,10.904 h -2.11 v -2.11 h 2.11 z m 5.651,14.384 h -4.342 v -4.344 h 4.342 z m 11.272,-2.017 h -4.205 v -4.204 h 4.205 z M 20.736,62.935 H 15.172 V 57.37 l 5.564,0.001 z M 48.477,51.903 45.681,51.901 v -2.794 l 2.796,10e-4 z m -4.875,5.463 -2.247,-10e-4 -10e-4,-2.247 h 2.248 z M 28.71,67.569 h -2.741 v -2.741 l 2.741,10e-4 z M 12.47,54.233 H 10.148 V 51.912 H 12.47 Z M 39.545,35.362 h -2.32 l -0.002,-2.323 h 2.324 z"/><path fill="#fff" d="m 59.051,31.396 h -2.965 v 2.966 h 2.965 z m -4.48,13.482 h -1.606 v 1.606 l 1.606,10e-4 z m -5.843,15.027 h -2.842 v 2.841 h 2.842 z m -7.684,7.766 h -1.653 v 1.651 h 1.653 z M 66.872,37.54 c -3.761,3.601 -0.976,3.62 -0.902,5.838 0.076,2.217 -1.781,2.631 -1.781,2.631 0.803,1.887 0.903,2.323 0.903,2.323 -1.705,1.303 -2.006,2.91 -2.006,2.91 1.704,2.607 2.904,5.602 2.904,5.602 0,0 -11.263,3.608 -15.514,6.334 -1.604,0.666 -1.203,3.145 -1.203,3.145 -11.034,14.144 -27.564,7.022 -27.564,7.022 v -0.402 c 0,0 1.256,-0.15 3.251,-0.709 l 2.768,-0.002 v -0.906 c 1.014,-0.381 2.113,-0.845 3.265,-1.411 h 6.52 L 37.511,65.78 c 0.708,-0.566 1.413,-1.176 2.109,-1.833 h 3.601 l 0.001,-3.983 c 0.889,-1.153 1.742,-2.407 2.54,-3.774 0.494,-0.773 0.951,-1.545 1.381,-2.32 h 3.234 v -4.543 l 2.588,-0.002 v -2.84 l -1.296,-0.018 c 0,0 0.014,-3.034 0.015,-4.498 L 48.24,41.968 v -3.497 h 3.498 v 3.406 H 55.24 V 35.264 H 52.632 C 53.275,26.02 50.98,19.376 50.98,19.376 c 1.405,3.913 5.116,7.173 10.201,8.997 4.788,1.715 9.454,5.566 5.691,9.167"/></g></svg> ICLR 25</a>
+        <a href="https://iclr.cc/media/PosterPDFs/ICLR%202025/30721.png" title="Our ICLR 2025 poster"><svg class="iclr-ico" viewBox="4.0 -3.1 94.4 83.5" aria-hidden="true" focusable="false"><defs><linearGradient id="iclrI3" x1="0" y1="0" x2="1" y2="0" gradientUnits="userSpaceOnUse" gradientTransform="matrix(-35.480942,39.171368,39.171368,35.480942,44.017578,24.541992)"><stop offset="0" stop-color="#58c9ed"/><stop offset=".149313" stop-color="#58c9ed"/><stop offset=".469817" stop-color="#60c332"/><stop offset=".828086" stop-color="#cae31c"/><stop offset="1" stop-color="#cae31c"/></linearGradient></defs><g transform="matrix(1.3333333,0,0,-1.3333333,3.1866667,105.18409)"><path fill="url(#iclrI3)" d="m 14.723,46.304 4.631,-0.002 v 3.947 l 4.903,4.904 h 6.391 v 7.076 h -7.075 l -0.001,-6.391 -4.905,-4.904 h -3.944 z m -2.041,14.804 v 1.851 L 10.83,62.958 V 61.537 L 9.249,59.955 6.299,59.954 6.298,56.577 h 3.379 l 0.002,2.949 1.58,1.582 z m 28.936,-18.667 2.23,2.231 h 2.004 v 2.608 h -2.608 v -2.004 l -2.231,-2.23 -4.158,-0.002 v -4.76 l 4.763,10e-4 z m 6.538,-10.339 v 4.761 h -4.76 l -0.002,-4.158 -2.23,-2.23 H 39.16 v -2.609 h 2.611 v 2.005 l 2.228,2.23 z M 4.774,47.112 2.976,45.316 H 1.36 v -2.105 l 2.104,0.001 v 1.616 l 1.799,1.798 h 3.35 v 3.84 H 4.775 Z m 14.675,-12.67 -2.526,-2.527 h -4.71 v -5.394 h 5.393 l 0.002,4.709 2.528,2.529 h 2.268 l 0.001,2.954 h -2.956 z m 8.727,-2.439 -2.527,-2.526 h -2.268 l -0.002,-2.956 h 2.956 v 2.271 l 2.526,2.527 h 4.71 v 5.394 H 28.178 Z M 40.384,51.717 34.71,51.715 v -4.987 l -2.571,-2.572 h -3.945 v -4.631 h 4.63 v 3.946 l 2.571,2.571 h 4.989 z m -9.199,-5.016 v 4.978 l 3.051,3.051 h 5.374 v 6.061 L 33.552,60.79 V 55.416 L 30.499,52.363 H 25.521 V 47.388 L 22.578,44.441 H 19.682 L 19.68,40.859 h 3.582 v 2.898 l 2.945,2.944 z M 19.158,72.704 h -1.25 v -1.251 h 1.25 z m -2.221,-4.355 h -3.1 V 65.25 l 3.1,0.001 z m -3.935,3.139 h -2.299 v -2.299 h 2.299 z m 33.38,-43.944 h 2.112 v 2.113 H 46.382 Z M 12.685,44.417 h -2.111 v -2.111 h 2.111 z m 5.34,10.904 h -2.11 v -2.11 h 2.11 z m 5.651,14.384 h -4.342 v -4.344 h 4.342 z m 11.272,-2.017 h -4.205 v -4.204 h 4.205 z M 20.736,62.935 H 15.172 V 57.37 l 5.564,0.001 z M 48.477,51.903 45.681,51.901 v -2.794 l 2.796,10e-4 z m -4.875,5.463 -2.247,-10e-4 -10e-4,-2.247 h 2.248 z M 28.71,67.569 h -2.741 v -2.741 l 2.741,10e-4 z M 12.47,54.233 H 10.148 V 51.912 H 12.47 Z M 39.545,35.362 h -2.32 l -0.002,-2.323 h 2.324 z"/><path fill="#fff" d="m 59.051,31.396 h -2.965 v 2.966 h 2.965 z m -4.48,13.482 h -1.606 v 1.606 l 1.606,10e-4 z m -5.843,15.027 h -2.842 v 2.841 h 2.842 z m -7.684,7.766 h -1.653 v 1.651 h 1.653 z M 66.872,37.54 c -3.761,3.601 -0.976,3.62 -0.902,5.838 0.076,2.217 -1.781,2.631 -1.781,2.631 0.803,1.887 0.903,2.323 0.903,2.323 -1.705,1.303 -2.006,2.91 -2.006,2.91 1.704,2.607 2.904,5.602 2.904,5.602 0,0 -11.263,3.608 -15.514,6.334 -1.604,0.666 -1.203,3.145 -1.203,3.145 -11.034,14.144 -27.564,7.022 -27.564,7.022 v -0.402 c 0,0 1.256,-0.15 3.251,-0.709 l 2.768,-0.002 v -0.906 c 1.014,-0.381 2.113,-0.845 3.265,-1.411 h 6.52 L 37.511,65.78 c 0.708,-0.566 1.413,-1.176 2.109,-1.833 h 3.601 l 0.001,-3.983 c 0.889,-1.153 1.742,-2.407 2.54,-3.774 0.494,-0.773 0.951,-1.545 1.381,-2.32 h 3.234 v -4.543 l 2.588,-0.002 v -2.84 l -1.296,-0.018 c 0,0 0.014,-3.034 0.015,-4.498 L 48.24,41.968 v -3.497 h 3.498 v 3.406 H 55.24 V 35.264 H 52.632 C 53.275,26.02 50.98,19.376 50.98,19.376 c 1.405,3.913 5.116,7.173 10.201,8.997 4.788,1.715 9.454,5.566 5.691,9.167"/></g></svg> ICLR Poster</a>
+        <span class="br" aria-hidden="true"></span>
+        <a href="https://github.com/ut-vision/SiMHand"><svg class="mono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg> Code</a>
+        <a href="https://github.com/ut-vision/SiMHand/releases/tag/v1.0"><svg class="mono" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3zM4 18h16v3H4z"/></svg> Weights</a>
+        <a href="#citation"><svg class="mono" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h4v4H8.6c0 1.6.9 2.6 2.4 2.9V16c-2.9-.3-4-2.4-4-5zm7 0h4v4h-2.4c0 1.6.9 2.6 2.4 2.9V16c-2.9-.3-4-2.4-4-5z"/></svg> BibTeX</a>
+      </nav>
+    </div>
+    <p class="wall-hint">Every hand on this wall has a <b>twin</b> from another video. Hover or tap one to find it.</p>
+    <a class="scrollcue" id="cue" href="#tldr"><span class="scrollcue-text">Scroll to explore</span><span class="scrollcue-arrow">▼</span></a>
+  </div>
+</header>
+
+<style>
+.tldr{max-width:1240px;margin:44px auto 0;padding:0 24px}
+.tldr p{display:flex;align-items:center;justify-content:center;gap:12px;background:#f5f5f5;border:1px solid #e5e5e5;border-radius:12px;padding:16px 24px;font-size:clamp(1.05rem,1.15vw,1.35rem);line-height:1.5;text-align:center}
+.tldr .bolt{font-size:1.5em;line-height:1;flex:none}
+.tldr b{font-weight:700;margin-right:.3em}
+</style>
+<section class="tldr" id="tldr">
+  <p><span class="bolt" aria-hidden="true">⚡️</span><span><b>TL;DR</b>A similar hand from another video beats an augmented copy of the same hand.</span></p>
+</section>
+
+<style>
+.abstract p.text{font-size:clamp(.98rem,1vw,1.12rem);color:var(--soft);text-align:justify}
+.hl{background:linear-gradient(120deg,#ffe066,#ffe066) no-repeat 0 60%/100% 1.05em;padding:0 2px}
+@media (max-width:640px){.abstract p.text{text-align:left}}
+</style>
+<section class="section abstract" id="abstract" style="padding-top:64px">
+  <div class="wrap">
+    <h2 class="sec-title">Abstract</h2>
+    <p class="text">We present a framework for pre-training of 3D hand pose estimation from in-the-wild hand images sharing with similar hand characteristics, dubbed <b>SiMHand</b>. Pre-training with large-scale images achieves promising results in various tasks, but prior methods for 3D hand pose pre-training have not fully utilized the potential of diverse hand images accessible from in-the-wild videos. To facilitate scalable pre-training, we first prepare an extensive pool of hand images from in-the-wild videos and design our pre-training method with contrastive learning. Specifically, we collect over 2.0M hand images from recent human-centric videos, such as 100DOH and Ego4D. To extract discriminative information from these images, we focus on the <i>similarity</i> of hands: <span class="hl">pairs of non-identical samples with similar hand poses</span>. We then propose a novel contrastive learning method that embeds similar hand pairs closer in the feature space. Our method not only learns from similar samples but also <span class="hl">adaptively weights the contrastive learning loss based on inter-sample distance</span>, leading to additional performance gains. Our experiments demonstrate that our method outperforms conventional contrastive learning approaches that produce positive pairs solely from a single image with data augmentation. We achieve significant improvements over the state-of-the-art method (PeCLR) in various datasets, with gains of 15% on FreiHand, 10% on DexYCB, and 4% on AssemblyHands.</p>
+  </div>
+</section>
+
+<style>
+.game{background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tw{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;margin-top:30px;box-shadow:0 8px 30px rgba(0,0,0,.05)}
+.tw-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;font-weight:700}
+.tw-dots{display:flex;gap:6px}
+.tw-dots i{width:12px;height:12px;border-radius:3px;background:#e5e7eb}
+.tw-dots i.cur{background:var(--blue)}.tw-dots i.ok{background:var(--green)}.tw-dots i.no{background:#ef4444}
+.tw-score{color:var(--mute);font-weight:600}
+.tw-board{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,3fr);gap:28px;align-items:start}
+.hand{display:block;width:100%;aspect-ratio:1;border-radius:12px;background-color:#ddd;background-image:url(static/img/hands.jpg);background-size:1000% 1000%}
+.tw-q .hand{box-shadow:0 0 0 4px var(--blue)}
+.tw-cap{font-size:.95rem;font-weight:700;margin-top:10px;text-align:center}
+.tw-q .tw-cap{color:var(--blue)}
+.tw-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.tw-opt{border:0;background:none;padding:0;cursor:pointer;text-align:center;font:inherit;color:var(--ink);transition:transform .2s}
+.tw-opt:hover:not(:disabled){transform:translateY(-4px)}
+.tw-opt:focus-visible{outline:3px solid var(--yel);outline-offset:4px;border-radius:12px}
+.tw-opt .hand{box-shadow:0 0 0 2px #e5e7eb;transition:box-shadow .2s,opacity .2s}
+.tw-opt:hover:not(:disabled) .hand{box-shadow:0 0 0 3px #111}
+.tw-opt.right .hand{box-shadow:0 0 0 5px var(--green)}
+.tw-opt.wrong .hand{box-shadow:0 0 0 5px #ef4444}
+.tw-opt.fade .hand{opacity:.35}
+.tw-opt .tw-cap{font-weight:600;color:var(--mute)}
+.tw-opt.right .tw-cap{color:var(--green)}
+.tw-msg{min-height:3.4em;margin-top:18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;color:var(--soft)}
+.tw-btn{min-height:44px;padding:10px 22px;border-radius:999px;border:0;background:var(--blue);color:#fff;font:700 1rem 'Inter',sans-serif;cursor:pointer}
+.tw-btn:hover{background:#12659b}
+.tw-btn[hidden]{display:none}
+@media (max-width:760px){.tw-board{grid-template-columns:minmax(0,1fr)}.tw-q{max-width:240px;margin:0 auto}.tw-opts{gap:10px}}
+</style>
+<section class="section game" id="twin">
+  <div class="wrap">
+    <h2 class="sec-title">Spot the twin</h2>
+    <p class="lead">SiMHand pairs every hand with the hand of the closest 2D pose in a <b>different video</b>. The pose matches; the object, the scene and the person do not. That difference is what contrastive learning learns from. Can you tell which hand SiMHand picked?</p>
+    <div class="tw" id="tw">
+      <div class="tw-top"><span id="twRound">Round 1 / 5</span><span class="tw-dots" id="twDots"></span><span class="tw-score">Score <span id="twScore">0</span></span></div>
+      <div class="tw-board">
+        <div class="tw-q"><span class="hand" id="twQ" role="img" aria-label="Query hand"></span><p class="tw-cap">This hand</p></div>
+        <div class="tw-opts" id="twOpts"></div>
+      </div>
+      <div class="tw-msg"><span id="twText">Pick the hand you think is its twin.</span><button class="tw-btn" id="twNext" type="button" hidden>Next round</button></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.fig{margin:34px 0 0}
+.fig img{width:100%;height:auto;display:block;border-radius:10px;background:#fff}
+.fig figcaption{font-size:.92rem;color:var(--mute);margin-top:10px;max-width:980px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:40px}
+.step{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:24px 24px 22px}
+.step h3{font-size:1.18rem;font-weight:700;margin-bottom:8px}
+.step p{color:var(--soft)}
+.step .big{font-size:2.6rem;font-weight:800;color:var(--blue);line-height:1;margin-bottom:10px}
+.eq{display:flex;align-items:center;gap:10px;font-family:'JetBrains Mono',monospace;font-size:.95rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:10px 0;overflow-x:auto;white-space:nowrap}
+.frac{display:inline-flex;flex-direction:column;align-items:center;line-height:1.5}
+.frac span:first-child{border-bottom:1.5px solid var(--ink);padding:0 4px 2px}
+.frac span:last-child{padding:2px 4px 0}
+@media (max-width:900px){.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="section" id="method">
+  <div class="wrap">
+    <h2 class="sec-title">Method</h2>
+    <p class="lead">Earlier hand pre-training builds a positive pair from two augmentations of the same image, so the two views share the same hand, the same background and the same object. SiMHand builds positive pairs from different images that show a similar hand.</p>
+    <figure class="fig"><img src="static/img/teaser.png" alt="Previous methods pair two augmentations of one image; SiMHand pairs similar hands mined from large-scale in-the-wild images"><figcaption>Previous methods (left) learn from two augmentations of one sample. SiMHand (right) attracts similar hands from different images, which differ in hand-object interaction, background and appearance.</figcaption></figure>
+    <div class="steps">
+      <div class="step"><div class="big">2.0M</div><h3>Hands in the wild</h3><p>Hand crops from Ego4D (egocentric, 1.0M) and 100DOH (exocentric, 1.0M), found with an off-the-shelf hand detector and all converted to right hands. That is two orders of magnitude more than earlier hand pre-training sets.</p></div>
+      <div class="step"><div class="big">Top-1</div><h3>Mining similar hands</h3><p>MediaPipe gives 21 2D keypoints for each crop. PCA turns them into a 14-D pose embedding. The nearest hand by Euclidean distance, searched only in other videos, becomes the positive.</p></div>
+      <div class="step"><div class="big">w</div><h3>Adaptive weighting</h3><p>Within each mini-batch, every pair gets a weight from its keypoint distance:</p><div class="eq"><span>w =</span><span class="frac"><span>d<sub>max</sub> − D(k<sub>1</sub>, k<sub>2</sub>)</span><span>d<sub>max</sub> − d<sub>min</sub></span></span></div><p>Closer pairs count more, with separate weights for positives and negatives and no extra parameters.</p></div>
+    </div>
+    <figure class="fig"><img src="static/img/overview.png" alt="Overview of SiMHand: augmented images and 2D keypoints give adaptive weights for positive and negative pairs in the contrastive loss"><figcaption>Images and their 2D keypoints are augmented together. The keypoints then give the weights w<sub>pos</sub> and w<sub>neg</sub> that strengthen or weaken alignment in the contrastive loss.</figcaption></figure>
+  </div>
+</section>
+
+<style>
+.results{background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:34px 0 10px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.stat b{display:block;font-size:clamp(2.4rem,4vw,3.4rem);font-weight:800;color:var(--blue);line-height:1}
+.stat span{display:block;margin-top:8px;font-weight:600}
+.stat small{color:var(--mute);font-size:.88rem}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:40px 0 18px}
+.ctl .lbl{font-weight:700;color:var(--mute);margin-right:4px}
+.chip{min-height:44px;padding:8px 18px;border-radius:999px;border:1.5px solid #d4d8de;background:#fff;font:600 .98rem 'Inter',sans-serif;color:#4b5563;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.chip:hover{border-color:#111;color:#111}
+.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.chip:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px 14px}
+.panel h3{font-size:1.08rem;font-weight:700;margin-bottom:2px}
+.panel .sub{color:var(--mute);font-size:.86rem;margin-bottom:10px}
+.row{display:grid;grid-template-columns:7.2em minmax(0,1fr);align-items:center;height:40px}
+.row .name{font-size:.92rem;font-weight:600;color:#4b5563;white-space:nowrap}
+.row.me .name{color:var(--blue)}
+.track{position:relative;height:100%}
+.grid{position:absolute;top:0;bottom:0;width:1px;background:#eef0f3}
+.dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--gray);box-shadow:0 0 0 2px #fff;transition:left .6s cubic-bezier(.34,1.2,.64,1)}
+.row.me .dot{background:var(--blue);width:16px;height:16px;margin:-8px 0 0 -8px}
+.dot i{position:absolute;left:20px;top:50%;transform:translateY(-50%);font-style:normal;font-size:.86rem;font-weight:700;color:#374151;white-space:nowrap}
+.row.me .dot i{color:var(--blue)}
+.dot.flip i{left:auto;right:20px}
+.axis{display:grid;grid-template-columns:7.2em minmax(0,1fr);height:22px}
+.axis div{position:relative}
+.axis div span{position:absolute;transform:translateX(-50%);font-size:.78rem;color:var(--mute)}
+.note{color:var(--mute);font-size:.9rem;margin-top:12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:22px}
+.seg{position:absolute;top:50%;height:3px;margin-top:-1.5px;background:#cfd5dd}
+.row.me .seg{background:#9cc8e8}
+.dot.open{background:#fff;box-shadow:inset 0 0 0 3px var(--gray)}
+.row.me .dot.open{box-shadow:inset 0 0 0 3px var(--blue);background:#fff}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.86rem;color:var(--mute);margin:2px 0 8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:50%;display:inline-block}
+#topk{width:100%;height:240px;display:block;overflow:visible}
+#tip{position:fixed;z-index:50;pointer-events:none;background:#111;color:#fff;font-size:.84rem;padding:6px 10px;border-radius:8px;opacity:0;transition:opacity .12s;white-space:nowrap}
+@media (max-width:1000px){.panels{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.stats{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="section results" id="results">
+  <div class="wrap">
+    <h2 class="sec-title">Results</h2>
+    <p class="lead">A ResNet-50 encoder is pre-trained on in-the-wild hands, then fine-tuned for 3D hand pose estimation on three labeled datasets. With the same 1M pre-training images (Ego-1M), SiMHand lowers the error of PeCLR by:</p>
+    <div class="stats">
+      <div class="stat"><b>15%</b><span>FreiHand</span><small>exocentric, green screen and real scenes</small></div>
+      <div class="stat"><b>10%</b><span>DexYCB</span><small>exocentric, hand-object interaction</small></div>
+      <div class="stat"><b>4%</b><span>AssemblyHands</span><small>egocentric, object assembly</small></div>
+    </div>
+    <div class="ctl" role="group" aria-label="Pre-training set"><span class="lbl">Pre-training set</span>
+      <button class="chip" data-set="exo" aria-pressed="false">Exo-1M (100DOH)</button>
+      <button class="chip" data-set="ego" aria-pressed="false">Ego-1M (Ego4D)</button>
+      <button class="chip" data-set="both" aria-pressed="true">Ego&amp;Exo-2M (both)</button>
+    </div>
+    <div class="panels" id="panels"></div>
+    <p class="note">MPJPE in mm, lower is better (hover a dot for PCK-AUC). "w/o pre-training" starts from random weights. Table 1 of the paper.</p>
+    <div class="two">
+      <div class="panel">
+        <h3>Adaptive weighting helps every method</h3>
+        <p class="sub">Pre-trained on Ego-100K, fine-tuned on 10% of FreiHand</p>
+        <div class="legend"><span><i style="box-shadow:inset 0 0 0 3px var(--gray)"></i>without weighting</span><span><i style="background:var(--gray)"></i>with weighting</span></div>
+        <div id="weight"></div>
+        <p class="note">MPJPE in mm. Table 3 of the paper.</p>
+      </div>
+      <div class="panel">
+        <h3>The closest hand makes the best positive</h3>
+        <p class="sub">SiMHand pre-trained on Ego-100K with the K-th most similar hand as positive</p>
+        <svg id="topk" role="img" aria-label="MPJPE rises from 31.06 mm at Top-1 to 35.34 mm at Top-5000"></svg>
+        <p class="note">MPJPE in mm on 10% of FreiHand. Flat up to Top-100, worse after. Table 4 of the paper.</p>
+      </div>
+    </div>
+    <figure class="fig"><img src="static/img/qualitative.jpg" alt="Predicted 3D hand poses on FreiHand and DexYCB for SiMHand, PeCLR, SimCLR and no pre-training, with ground truth"><figcaption>Predictions on FreiHand (left) and DexYCB (right), every method pre-trained on Ego&amp;Exo-2M. Red circles mark occluded parts in DexYCB, where similar hands from other images help.</figcaption></figure>
+  </div>
+  <div id="tip" role="status"></div>
+</section>
+
+<style>
+.tk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:32px}
+.tk article{border:1px solid var(--line);border-radius:14px;padding:22px 24px;background:#fff}
+.tk article.wide{grid-column:1/-1;background:#fffbea;border-color:#f5e3a1}
+.tk h3{font-size:1.2rem;font-weight:800;line-height:1.3;margin-bottom:8px}
+.tk p{color:var(--soft)}
+.tk .ev{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin-top:12px;font-size:.92rem;color:var(--mute)}
+.tk .ev b{font-size:1.5rem;font-weight:800;color:var(--blue)}
+@media (max-width:820px){.tk{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="section" id="takeaways">
+  <div class="wrap">
+    <h2 class="sec-title">Takeaways</h2>
+    <p class="lead">What SiMHand shows about learning from in-the-wild hands, beyond one benchmark.</p>
+    <div class="tk">
+      <article class="wide"><h3>Similar beats identical.</h3><p>For hand pose pre-training, a positive pair made of two different images with a similar hand pose teaches more than two augmentations of one image. With the same pre-training data, SiMHand outperforms SimCLR and PeCLR on all three benchmarks.</p><div class="ev"><b>15% · 10% · 4%</b> lower MPJPE than PeCLR on FreiHand, DexYCB, AssemblyHands (Ego-1M, Table 1)</div></article>
+      <article><h3>How similar a pair is matters too.</h3><p>Weighting each pair by its pose distance, with no extra parameters, helps every contrastive method we tried, and helps SiMHand most.</p><div class="ev"><b>−7.18%</b> MPJPE for SiMHand, −3.0% for PeCLR, −1.8% for SimCLR (Table 3)</div></article>
+      <article><h3>The closest hand is the best partner.</h3><p>Taking the single most similar hand (Top-1) as the positive works best. Results hold up to the Top-100 and then fall off.</p><div class="ev"><b>31.06 → 35.34</b> mm MPJPE from Top-1 to Top-5000 (Table 4)</div></article>
+      <article><h3>More wild hands keep helping.</h3><p>Pre-training improves steadily with more in-the-wild hands, and mixing egocentric with exocentric data is best on every benchmark. Matching the camera view to the target dataset matters less than diversity.</p><div class="ev"><b>35.32 → 23.68</b> mm MPJPE from 50K to 1M pre-training images (FreiHand*, Table 2)</div></article>
+      <article><h3>The fewer the labels, the bigger the win.</h3><p>SiMHand's lead is largest when labeled 3D data is scarce, and it handles occluded hands better than the other pre-training methods.</p><div class="ev">Fine-tuning with 10% to 80% of FreiHand labels (Figure 4)</div></article>
+    </div>
+  </div>
+</section>
+
+<style>
+.use{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:30px}
+.code{position:relative;background:#0f172a;color:#e2e8f0;border-radius:12px;padding:20px 22px;font-family:'JetBrains Mono',monospace;font-size:.92rem;line-height:1.7;overflow-x:auto}
+.code .c{color:#94a3b8}.code .s{color:#fcd34d}.code .k{color:#7dd3fc}
+.copy{position:absolute;top:10px;right:10px;min-height:36px;padding:6px 14px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font:600 .85rem 'Inter',sans-serif;cursor:pointer}
+.copy:hover{background:#334155}
+.use ul{list-style:none;display:grid;gap:12px}
+.use li{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 18px;color:var(--soft)}
+.use li b{color:var(--ink)}
+@media (max-width:900px){.use{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="section results" id="use">
+  <div class="wrap">
+    <h2 class="sec-title">Use the pre-trained encoder</h2>
+    <p class="lead">The SiMHand ResNet-50 loads with one line through PyTorch Hub. Plug it into any hand pose model as the backbone and fine-tune.</p>
+    <div class="use">
+      <div class="code"><button class="copy" data-copy="hub">Copy</button><pre id="hub"><span class="k">import</span> torch
+
+<span class="c"># ResNet-50 pre-trained with SiMHand</span>
+encoder = torch.hub.load(<span class="s">"ut-vision/SiMHand"</span>,
+                         <span class="s">"resnet50_simhand"</span>,
+                         pretrained=<span class="k">True</span>)</pre></div>
+      <ul>
+        <li><b>Code.</b> Pre-training for SiMHand, PeCLR and SimCLR, with and without adaptive weighting, on <a href="https://github.com/ut-vision/SiMHand">GitHub</a>.</li>
+        <li><b>Weights.</b> <a href="https://github.com/ut-vision/SiMHand/releases/tag/v1.0">Release v1.0</a>, <code>resnet50_simhand.pth</code>.</li>
+        <li><b>Data.</b> Scripts to build the pre-training pool from Ego4D and 100DOH are in the repository's <code>Hand100M</code> folder.</li>
+        <li><b>Using SiMHand in your work?</b> We would be grateful if you <a href="#citation">cite the paper</a>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+.rel{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:26px 28px}
+.rel h3{font-size:1.4rem;font-weight:800}
+.rel h3 span{color:var(--blue)}
+.rel p{color:var(--soft);max-width:760px;margin-top:6px}
+.rel a.go{display:inline-flex;align-items:center;min-height:46px;padding:10px 22px;border-radius:999px;background:var(--blue);color:#fff;font-weight:700;text-decoration:none}
+.rel a.go:hover{background:#12659b}
+</style>
+<section class="section" id="related" style="padding:64px 0 0">
+  <div class="wrap">
+    <div class="rel">
+      <div><h3>From hands to robots: <span>SiMDex</span></h3><p>The same idea, mining what is similar, carried to robot learning: SiMDex mines egocentric human videos that are similar to a robot's own demonstrations.</p></div>
+      <a class="go" href="https://lin-nie.github.io/SiMDex/">Visit SiMDex</a>
+    </div>
+  </div>
+</section>
+
+<style>
+.bib{position:relative;background:#f5f5f5;border:1px solid #e5e5e5;border-radius:12px;padding:20px 22px;margin-top:26px;font-family:'JetBrains Mono',monospace;font-size:.88rem;line-height:1.7;overflow-x:auto;white-space:pre}
+.bib .copy{background:#fff;color:#111;border-color:#d4d8de}
+.bib .copy:hover{background:#eee}
+.ack{color:var(--soft);margin-top:44px}
+.ack h3{font-size:1.1rem;color:var(--ink);margin-bottom:6px}
+footer{border-top:1px solid var(--line);padding:26px 0;color:var(--mute);font-size:.88rem;text-align:center}
+</style>
+<section class="section" id="citation">
+  <div class="wrap">
+    <h2 class="sec-title">Citation</h2>
+    <div class="bib"><button class="copy" data-copy="bibtxt">Copy</button><span id="bibtxt">@inproceedings{lin2025simhand,
+  title     = {{SiMHand}: Mining Similar Hands for Large-Scale 3D Hand Pose Pre-training},
+  author    = {Nie Lin and Takehiko Ohkawa and Yifei Huang and Mingfang Zhang and
+               Minjie Cai and Ming Li and Ryosuke Furuta and Yoichi Sato},
+  booktitle = {The Thirteenth International Conference on Learning Representations (ICLR)},
+  year      = {2025},
+  url       = {https://openreview.net/forum?id=96jZFqM5E0}
+}</span></div>
+    <div class="ack"><h3>Acknowledgments</h3><p>This work was supported by JST ACT-X Grant Number JPMJAX2007, JST ASPIRE Grant Number JPMJAP2303, JSPS KAKENHI Grant Number JP24K02956, JP22KF0119, and NSFC Grant Number 62376090.</p></div>
+  </div>
+</section>
+<footer>SiMHand · ICLR 2025</footer>
+
+<script>
+{
+  const META = {"n": 49, "cols": 10, "rows": 10, "tile": 192};
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const atlas = new Image();
+  const tilePos = k => [(k % META.cols) * META.tile, Math.floor(k / META.cols) * META.tile];
+
+  /* ---------- intro: the header fades in over the wall as the visitor scrolls (same rule as SiMDex and EgoBrain) ---------- */
+  const intro = document.querySelector('.intro'), stick = document.getElementById('stick'), introC = document.getElementById('introC'), cue = document.getElementById('cue');
+  const revealAt = () => innerHeight * 0.55;
+  let queued = false, heroP = 0;
+  const upd = () => {
+    queued = false;
+    const p = heroP = Math.min(1, Math.max(0, scrollY / revealAt()));
+    intro.style.setProperty('--hero-p', p.toFixed(3));
+    intro.classList.toggle('hero-shown', p > .6);
+  };
+  const fit = () => { const room = stick.clientHeight - 16, need = introC.offsetHeight; intro.style.setProperty('--hero-fit', need > room ? (room / need).toFixed(3) : '1'); };
+  addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(upd); } }, { passive: true });
+  addEventListener('resize', () => { fit(); upd(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  fit(); upd();
+  cue.addEventListener('click', e => { e.preventDefault(); scrollTo({ top: Math.round(revealAt() * 1.15), behavior: RM ? 'auto' : 'smooth' }); });
+
+  /* ---------- ICLR 2025 badge: the logo's pixels set "2025" as the header comes in, and again on hover ---------- */
+  const badge = document.getElementById('iclr');
+  if (!RM) {
+    badge.classList.add('armed');
+    let at = 0;
+    const go = () => { badge.classList.remove('go'); void badge.getBoundingClientRect(); badge.classList.add('go'); at = performance.now(); };
+    const sync = () => { const on = intro.classList.contains('hero-shown'); if (on && !badge.classList.contains('go')) go(); else if (!on) badge.classList.remove('go'); };
+    const badgeMO = new MutationObserver(sync); badgeMO.observe(intro, { attributes: true, attributeFilter: ['class'] }); sync();
+    badge.addEventListener('pointerenter', () => { if (performance.now() - at > 2700) go(); });
+  }
+
+  /* ---------- the wall: every hand has a twin from another video ---------- */
+  const cv = document.getElementById('wall'), cx = cv.getContext('2d');
+  const base = document.createElement('canvas'), bx = base.getContext('2d');
+  let cols = 0, rows = 0, sz = 0, dpr = 1, cells = [], mate = [], cur = null, hover = -1, live = true, lastPick = -1;
+  const ease = t => t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3);
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const center = i => [((i % cols) + .5) * sz, (Math.floor(i / cols) + .5) * sz];
+  const drawTile = (ctx, i, scale) => {
+    const [x, y] = center(i), s = (sz - 3) * scale, [sx, sy] = tilePos(cells[i]);
+    ctx.drawImage(atlas, sx, sy, META.tile, META.tile, (x - s / 2) * dpr, (y - s / 2) * dpr, s * dpr, s * dpr);
+  };
+  const layout = () => {
+    const r = cv.getBoundingClientRect();
+    if (!r.width || !atlas.complete) return;
+    dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = base.width = Math.round(r.width * dpr); cv.height = base.height = Math.round(r.height * dpr);
+    sz = Math.max(78, Math.min(150, r.width / 11));
+    cols = Math.ceil(r.width / sz); rows = Math.ceil(r.height / sz);
+    const n = cols * rows, order = shuffle([...Array(n).keys()]), pairs = shuffle([...Array(META.n).keys()]);
+    cells = new Array(n); mate = new Array(n).fill(-1);
+    for (let i = 0, p = 0; i + 1 < n; i += 2, p++) { const a = order[i], b = order[i + 1], k = pairs[p % META.n]; cells[a] = 2 * k; cells[b] = 2 * k + 1; mate[a] = b; mate[b] = a; }
+    if (n % 2) cells[order[n - 1]] = 2 * pairs[0];
+    bx.fillStyle = '#000'; bx.fillRect(0, 0, base.width, base.height);
+    for (let i = 0; i < n; i++) drawTile(bx, i, 1);
+    bx.fillStyle = 'rgba(0,0,0,.5)'; bx.fillRect(0, 0, base.width, base.height);
+    cur = null; render(performance.now());
+  };
+  const pickPair = now => {
+    const r = cv.getBoundingClientRect();
+    for (let tries = 0; tries < 40; tries++) {
+      const a = Math.floor(Math.random() * cells.length), b = mate[a];
+      if (b < 0 || a === lastPick) continue;
+      const [ax, ay] = center(a), [bx2, by] = center(b), d = Math.hypot(ax - bx2, ay - by);
+      const inside = (x, y) => x > sz * .6 && x < r.width - sz * .6 && y > sz * .6 && y < r.height - sz * 1.6;
+      if (d < sz * 2.5 || !inside(ax, ay) || !inside(bx2, by)) continue;
+      lastPick = a; return { a, b, t0: now };
+    }
+    return null;
+  };
+  const pill = (text, x, y, bg) => {
+    cx.font = `700 ${13 * dpr}px Inter, sans-serif`;
+    const w = cx.measureText(text).width + 18 * dpr, h = 26 * dpr, X = x * dpr - w / 2, Y = y * dpr - h / 2;
+    cx.fillStyle = bg; cx.beginPath(); cx.roundRect(X, Y, w, h, 13 * dpr); cx.fill();
+    cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(text, x * dpr, y * dpr + dpr);
+  };
+  const frame = (a, b, t) => {
+    const fa = ease(t / .35), fl = ease((t - .35) / .8), fb = ease((t - 1.15) / .3), fo = (1 - ease((t - 2.8) / .5)) * Math.max(0, 1 - heroP * 1.6);
+    if (fo <= 0) return;
+    cx.save(); cx.globalAlpha = fo;
+    const [ax, ay] = center(a), [bx2, by] = center(b);
+    const mx = (ax + bx2) / 2, my = (ay + by) / 2, dx = bx2 - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+    const qx = mx - dy / L * L * .28, qy = my + dx / L * L * .28 * (dx > 0 ? 1 : -1) - L * .12;
+    const pt = s => [(1 - s) * (1 - s) * ax + 2 * (1 - s) * s * qx + s * s * bx2, (1 - s) * (1 - s) * ay + 2 * (1 - s) * s * qy + s * s * by];
+    if (fl > 0) {
+      cx.lineCap = 'round'; cx.strokeStyle = '#4ade80'; cx.lineWidth = 4 * dpr; cx.shadowColor = 'rgba(74,222,128,.9)'; cx.shadowBlur = 16 * dpr;
+      cx.beginPath(); for (let s = 0; s <= fl + 1e-6; s += .02) { const [x, y] = pt(Math.min(s, fl)); s === 0 ? cx.moveTo(x * dpr, y * dpr) : cx.lineTo(x * dpr, y * dpr); } cx.stroke();
+      const [hx, hy] = pt(fl); cx.fillStyle = '#eafff1'; cx.beginPath(); cx.arc(hx * dpr, hy * dpr, 5 * dpr, 0, 7); cx.fill();
+      cx.shadowBlur = 0;
+    }
+    const lit = (i, f, color) => {
+      if (f <= 0) return;
+      const s = 1 + .12 * f, [x, y] = center(i), w = (sz - 3) * s;
+      cx.shadowColor = 'rgba(0,0,0,.7)'; cx.shadowBlur = 24 * dpr; drawTile(cx, i, s); cx.shadowBlur = 0;
+      cx.strokeStyle = color; cx.lineWidth = 4 * dpr; cx.strokeRect((x - w / 2) * dpr, (y - w / 2) * dpr, w * dpr, w * dpr);
+    };
+    lit(a, fa, '#58b7f0'); lit(b, fb, '#4ade80');
+    if (fa > .5) pill('this hand', ax, ay + sz * .5 + 18, 'rgba(24,127,194,.95)');
+    if (fb > .5) pill('its twin · another video', bx2, by + sz * .5 + 18, 'rgba(22,163,74,.95)');
+    cx.restore();
+  };
+  const render = now => {
+    if (!cells.length) return;
+    cx.drawImage(base, 0, 0);
+    if (heroP > .62) return;
+    if (hover >= 0 && mate[hover] >= 0) { frame(hover, mate[hover], 1.6); return; }
+    if (!cur || (now - cur.t0) / 1000 > 3.4) cur = pickPair(now);
+    if (cur) frame(cur.a, cur.b, RM ? 1.6 : (now - cur.t0) / 1000);
+  };
+  const loop = now => { if (live) render(now); requestAnimationFrame(loop); };
+  atlas.onload = () => { layout(); if (RM) render(performance.now()); else requestAnimationFrame(loop); };
+  atlas.src = 'static/img/hands.jpg';
+  const wallRO = new ResizeObserver(() => layout()); wallRO.observe(cv);
+  const wallIO = new IntersectionObserver(e => { live = e[0].isIntersecting; }); wallIO.observe(cv);
+  const cellAt = e => { const r = cv.getBoundingClientRect(), c = Math.floor((e.clientX - r.left) / sz), w = Math.floor((e.clientY - r.top) / sz); return c >= 0 && c < cols && w >= 0 && w < rows ? w * cols + c : -1; };
+  cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { hover = cellAt(e); if (RM) render(performance.now()); } });
+  cv.addEventListener('pointerleave', () => { hover = -1; cur = null; if (RM) render(performance.now()); });
+  cv.addEventListener('click', e => { const i = cellAt(e); if (i >= 0 && mate[i] >= 0) { cur = { a: i, b: mate[i], t0: performance.now() }; hover = -1; if (RM) render(performance.now()); } });
+
+  /* ---------- Spot the twin ---------- */
+  const ROUNDS = 5, $ = id => document.getElementById(id);
+  const paint = (el, k) => { const c = k % META.cols, r = Math.floor(k / META.cols); el.style.backgroundPosition = `${c / (META.cols - 1) * 100}% ${r / (META.rows - 1) * 100}%`; };
+  let rounds = [], ri = 0, score = 0, done = [];
+  const newGame = () => {
+    const ks = shuffle([...Array(META.n).keys()]);
+    rounds = ks.slice(0, ROUNDS).map((k, i) => {
+      const others = shuffle(ks.filter(x => x !== k)).slice(0, 2);
+      return { k, opts: shuffle([k, ...others]) };
+    });
+    ri = 0; score = 0; done = []; show();
+  };
+  const show = () => {
+    const R = rounds[ri];
+    $('twRound').textContent = `Round ${ri + 1} / ${ROUNDS}`;
+    $('twScore').textContent = score;
+    $('twDots').innerHTML = rounds.map((_, i) => `<i class="${done[i] === true ? 'ok' : done[i] === false ? 'no' : i === ri ? 'cur' : ''}"></i>`).join('');
+    paint($('twQ'), 2 * R.k);
+    $('twOpts').innerHTML = R.opts.map((k, i) => `<button class="tw-opt" type="button" data-i="${i}" aria-label="Hand ${'ABC'[i]}"><span class="hand"></span><p class="tw-cap">Hand ${'ABC'[i]}</p></button>`).join('');
+    $('twOpts').querySelectorAll('.hand').forEach((el, i) => paint(el, 2 * R.opts[i] + 1));
+    $('twText').textContent = 'Pick the hand you think is its twin.';
+    $('twNext').hidden = true;
+  };
+  $('twOpts').addEventListener('click', e => {
+    const b = e.target.closest('.tw-opt'); if (!b || b.disabled) return;
+    const R = rounds[ri], pick = R.opts[+b.dataset.i], ok = pick === R.k;
+    if (ok) score++;
+    done[ri] = ok;
+    $('twOpts').querySelectorAll('.tw-opt').forEach((o, i) => {
+      o.disabled = true;
+      const right = R.opts[i] === R.k;
+      o.classList.add(right ? 'right' : (o === b ? 'wrong' : 'fade'));
+      if (right) o.querySelector('.tw-cap').textContent = '✓ SiMHand picked this one';
+    });
+    $('twScore').textContent = score;
+    $('twDots').innerHTML = rounds.map((_, i) => `<i class="${done[i] === true ? 'ok' : done[i] === false ? 'no' : i === ri ? 'cur' : ''}"></i>`).join('');
+    $('twText').textContent = (ok ? 'Spot on. ' : 'Not this one. ') + 'SiMHand matched the two by 2D hand pose alone: same grip, a different video, a different scene.';
+    const last = ri === ROUNDS - 1;
+    $('twNext').textContent = last ? 'See my score' : 'Next round';
+    $('twNext').hidden = false;
+  });
+  $('twNext').addEventListener('click', () => {
+    if ($('twNext').textContent === 'Play again') { newGame(); return; }
+    if (ri === ROUNDS - 1) {
+      $('twText').textContent = `You found ${score} of ${ROUNDS} twins. SiMHand finds one for each of its 2.0M hands, by 2D pose alone.`;
+      $('twNext').textContent = 'Play again';
+      return;
+    }
+    ri++; show();
+  });
+  newGame();
+
+  /* ---------- results: Table 1 as small multiples ---------- */
+  const T1 = {
+    none: { FreiHand: [19.21, 85.61], DexYCB: [19.36, 84.80], AssemblyHands: [19.17, 85.61] },
+    SimCLR: { exo: { FreiHand: [19.30, 85.36], DexYCB: [20.13, 83.75], AssemblyHands: [20.01, 84.21] },
+              ego: { FreiHand: [19.36, 85.09], DexYCB: [20.22, 83.50], AssemblyHands: [20.32, 83.85] },
+              both: { FreiHand: [20.07, 84.32], DexYCB: [21.09, 82.25], AssemblyHands: [21.24, 82.29] } },
+    PeCLR: { exo: { FreiHand: [19.58, 84.71], DexYCB: [18.39, 86.33], AssemblyHands: [19.12, 85.64] },
+             ego: { FreiHand: [19.07, 85.62], DexYCB: [18.99, 85.40], AssemblyHands: [19.20, 85.57] },
+             both: { FreiHand: [18.19, 86.76], DexYCB: [18.06, 86.82], AssemblyHands: [18.88, 86.03] } },
+    SiMHand: { exo: { FreiHand: [16.73, 88.66], DexYCB: [17.34, 87.84], AssemblyHands: [18.50, 86.56] },
+               ego: { FreiHand: [16.15, 89.48], DexYCB: [16.99, 88.34], AssemblyHands: [18.26, 86.95] },
+               both: { FreiHand: [15.79, 90.04], DexYCB: [16.71, 88.86], AssemblyHands: [18.23, 86.90] } }
+  };
+  const DS = [['FreiHand', 'exocentric'], ['DexYCB', 'exocentric'], ['AssemblyHands', 'egocentric']];
+  const M = ['w/o pre-training', 'SimCLR', 'PeCLR', 'SiMHand'];
+  const X0 = 15, X1 = 21.5, pct = v => ((v - X0) / (X1 - X0) * 100).toFixed(2) + '%', ticks = [16, 18, 20];
+  const gridHTML = ticks.map(t => `<span class="grid" style="left:${pct(t)}"></span>`).join('');
+  const panels = $('panels');
+  panels.innerHTML = DS.map(([d, v]) => `<div class="panel"><h3>${d}</h3><p class="sub">${v}</p>${M.map(m =>
+    `<div class="row${m === 'SiMHand' ? ' me' : ''}"><span class="name">${m}</span><div class="track">${gridHTML}<span class="dot" data-d="${d}" data-m="${m}" tabindex="0"><i></i></span></div></div>`).join('')}
+    <div class="axis"><i></i><div>${ticks.map(t => `<span style="left:${pct(t)}">${t}</span>`).join('')}</div></div></div>`).join('');
+  const val = (m, set, d) => m === 'w/o pre-training' ? T1.none[d] : T1[m][set][d];
+  let set = 'both';
+  const paintT1 = () => panels.querySelectorAll('.dot').forEach(el => {
+    const [mp, auc] = val(el.dataset.m, set, el.dataset.d);
+    el.style.left = pct(mp); el.querySelector('i').textContent = mp.toFixed(2);
+    el.classList.toggle('flip', mp > 20.2);
+    el.dataset.tip = `${el.dataset.m} · ${el.dataset.d}: MPJPE ${mp.toFixed(2)} mm · PCK-AUC ${auc.toFixed(2)}`;
+  });
+  document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+    set = b.dataset.set;
+    document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c === b)));
+    paintT1();
+  }));
+  paintT1();
+
+  /* ---------- Table 3: adaptive weighting ---------- */
+  const T3 = [['SimCLR', 53.49, 52.58], ['PeCLR', 46.00, 44.61], ['SiMHand', 31.06, 28.84]];
+  const W0 = 25, W1 = 57, wp = v => ((v - W0) / (W1 - W0) * 100).toFixed(2) + '%', wt = [30, 40, 50];
+  $('weight').innerHTML = T3.map(([m, a, b]) =>
+    `<div class="row${m === 'SiMHand' ? ' me' : ''}"><span class="name">${m}</span><div class="track">${wt.map(t => `<span class="grid" style="left:${wp(t)}"></span>`).join('')}
+      <span class="seg" style="left:${wp(b)};width:calc(${wp(a)} - ${wp(b)})"></span>
+      <span class="dot open" style="left:${wp(a)}" tabindex="0" data-tip="${m} without weighting: ${a.toFixed(2)} mm"></span>
+      <span class="dot" style="left:${wp(b)}" tabindex="0" data-tip="${m} with weighting: ${b.toFixed(2)} mm"><i style="left:auto;right:20px">${b.toFixed(2)}</i></span></div></div>`).join('') +
+    `<div class="axis"><i></i><div>${wt.map(t => `<span style="left:${wp(t)}">${t}</span>`).join('')}</div></div>`;
+
+  /* ---------- Table 4: Top-K line ---------- */
+  const T4 = [[1, 31.06], [2, 31.46], [5, 31.85], [10, 31.87], [50, 31.53], [100, 31.54], [500, 32.61], [1000, 34.05], [5000, 35.34]];
+  const svg = $('topk');
+  const drawTopK = () => {
+    const w = svg.clientWidth, h = svg.clientHeight; if (!w) return;
+    const L = 40, R = 16, Tp = 16, B = 30, Y0 = 30, Y1 = 36;
+    const sx = k => L + Math.log10(k) / Math.log10(5000) * (w - L - R);
+    const sy = v => Tp + (1 - (v - Y0) / (Y1 - Y0)) * (h - Tp - B);
+    let s = '';
+    [30, 32, 34, 36].forEach(v => { s += `<line x1="${L}" x2="${w - R}" y1="${sy(v)}" y2="${sy(v)}" stroke="#eef0f3"/><text x="${L - 8}" y="${sy(v) + 4}" text-anchor="end" font-size="12" fill="#6b7280">${v}</text>`; });
+    T4.forEach(([k]) => { s += `<text x="${sx(k)}" y="${h - 8}" text-anchor="middle" font-size="12" fill="#6b7280">${k >= 1000 ? k / 1000 + 'k' : k}</text>`; });
+    s += `<polyline fill="none" stroke="#187fc2" stroke-width="2" points="${T4.map(([k, v]) => sx(k) + ',' + sy(v)).join(' ')}"/>`;
+    T4.forEach(([k, v], i) => {
+      s += `<circle cx="${sx(k)}" cy="${sy(v)}" r="${i === 0 ? 7 : 5}" fill="${i === 0 ? '#187fc2' : '#fff'}" stroke="#187fc2" stroke-width="2.5" data-tip="Top-${k}: MPJPE ${v.toFixed(2)} mm" tabindex="0"/>`;
+      s += `<circle cx="${sx(k)}" cy="${sy(v)}" r="16" fill="transparent" data-tip="Top-${k}: MPJPE ${v.toFixed(2)} mm"/>`;
+    });
+    s += `<text x="${sx(1) + 12}" y="${sy(31.06) + 22}" font-size="12.5" font-weight="700" fill="#187fc2">Top-1 (used): 31.06</text>`;
+    s += `<text x="${sx(5000) - 6}" y="${sy(35.34) - 12}" text-anchor="end" font-size="12.5" font-weight="700" fill="#374151">Top-5000: 35.34</text>`;
+    svg.innerHTML = s;
+  };
+  const topRO = new ResizeObserver(drawTopK); topRO.observe(svg);
+
+  /* ---------- tooltip ---------- */
+  const tip = $('tip');
+  const showTip = (el, x, y) => { tip.textContent = el.dataset.tip; tip.style.left = Math.min(x + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = (y - 38) + 'px'; tip.style.opacity = 1; };
+  document.addEventListener('mousemove', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) showTip(el, e.clientX, e.clientY); else tip.style.opacity = 0; });
+  document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('[data-tip]'); if (!el) return; const r = el.getBoundingClientRect(); showTip(el, r.right, r.top); });
+  document.addEventListener('focusout', () => { tip.style.opacity = 0; });
+
+  /* ---------- copy buttons ---------- */
+  document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
+    const t = $(b.dataset.copy).textContent;
+    try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Select and copy'; }
+    setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+  }));
+}
+</script>
+</body>
+</html>

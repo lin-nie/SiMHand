@@ -116,6 +116,17 @@ a{color:var(--blue)}
 .author-pill a{color:inherit;text-decoration:none}
 .author-pill a:hover{text-decoration:underline}
 .author-pill sup{font-size:.58em;margin-left:1px;color:rgba(165,195,230,.75)}
+/* hover: the name crouches, hops and lands with a small bounce. Only the inner span moves, so the hover target stays put. */
+.author-pill .hop{display:inline-flex;align-items:baseline;transform-origin:50% 100%}
+.author-pill.hopping .hop{animation:author-hop .75s both}
+@keyframes author-hop{
+  0%{transform:translateY(0) scale(1,1);animation-timing-function:ease-out}
+  12%{transform:translateY(0) scale(1.07,.9);animation-timing-function:cubic-bezier(.2,.75,.35,1)}
+  46%{transform:translateY(-.62em) scale(.96,1.06);animation-timing-function:cubic-bezier(.55,0,.85,.4)}
+  72%{transform:translateY(0) scale(1.07,.92);animation-timing-function:ease-out}
+  86%{transform:translateY(-.14em) scale(.99,1.02);animation-timing-function:ease-in-out}
+  100%{transform:translateY(0) scale(1,1)}
+}
 .affil{margin:10px auto 0;line-height:2}
 .affil-item{font-size:1.56rem;color:#fff;opacity:.65;white-space:nowrap;padding:0 10px;text-shadow:0 1px 8px rgba(0,0,0,.6)}
 .affil-item sup{font-size:.65em;margin-right:2px}
@@ -756,6 +767,15 @@ footer{border-top:1px solid var(--line);padding:26px 0;color:var(--mute);font-si
       if (e.isIntersecting) keepVisible(link);
     });
   }, { rootMargin: '-40% 0px -59% 0px' });
+  // Author names hop once each time the mouse comes over them; a hop always plays to the end
+  document.querySelectorAll('.author-pill').forEach(p => {
+    const inner = document.createElement('span');
+    inner.className = 'hop';
+    while (p.firstChild) inner.appendChild(p.firstChild);
+    p.appendChild(inner);
+    p.addEventListener('mouseenter', () => p.classList.add('hopping'));
+    inner.addEventListener('animationend', e => { if (e.target === inner) p.classList.remove('hopping'); });
+  });
   ['abstract', 'twin', 'method', 'results', 'takeaways', 'use', 'citation'].forEach(id => {
     const el = document.getElementById(id);
     if (el) obs.observe(el);

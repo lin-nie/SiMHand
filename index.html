@@ -42,7 +42,7 @@ a{color:var(--blue)}
 .simhand-nav.nav-visible{transform:translateY(0)}
 .simhand-nav.nav-scrolled{box-shadow:0 2px 20px rgba(0,0,0,.07)}
 .nav-inner{max-width:1280px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;justify-content:space-between}
-.nav-logo{font-size:1.05rem;font-weight:800;color:#187fc2;text-decoration:none;letter-spacing:-.02em;display:inline-block;transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.nav-logo{font-size:1.25rem;font-weight:800;color:#187fc2;-webkit-text-stroke:.2em #000;paint-order:stroke fill;text-decoration:none;letter-spacing:0;display:inline-block;transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
 .nav-logo:hover{transform:scale(1.08)}
 .nav-links{display:flex;gap:2px}
 .nav-links>*{flex-shrink:0} /* this page sets min-width:0 on everything; keep links at full width so the row scrolls on phones */
@@ -64,7 +64,7 @@ a{color:var(--blue)}
 /* narrow screens: the links scroll sideways instead of running off screen; no hover menus on touch */
 @media (max-width:960px){
   .nav-inner{padding:8px 12px;gap:10px}
-  .nav-logo{font-size:.92rem;flex-shrink:0}
+  .nav-logo{font-size:1.1rem;flex-shrink:0}
   .nav-links{min-width:0;overflow-x:auto;padding:2px 0;scrollbar-width:none}
   .nav-links::-webkit-scrollbar{display:none}
   .nav-links a{font-size:.75rem;padding:4px 7px;white-space:nowrap}

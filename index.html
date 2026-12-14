@@ -36,6 +36,62 @@ a{color:var(--blue)}
 </style>
 </head>
 <body>
+<style>
+/* Navbar: copied from SiMDex (lin-nie/SiMDex, docs/index.html). Hidden over the hero, drops in after it. */
+.simhand-nav{position:fixed;top:0;left:0;right:0;z-index:1000;background:rgba(255,255,255,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(0,0,0,.06);transform:translateY(-110%);transition:transform .5s cubic-bezier(.34,1.56,.64,1),box-shadow .25s;will-change:transform}
+.simhand-nav.nav-visible{transform:translateY(0)}
+.simhand-nav.nav-scrolled{box-shadow:0 2px 20px rgba(0,0,0,.07)}
+.nav-inner{max-width:1280px;margin:0 auto;padding:10px 24px;display:flex;align-items:center;justify-content:space-between}
+.nav-logo{font-size:1.05rem;font-weight:800;color:#187fc2;text-decoration:none;letter-spacing:-.02em;display:inline-block;transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.nav-logo:hover{transform:scale(1.08)}
+.nav-links{display:flex;gap:2px}
+.nav-links>*{flex-shrink:0} /* this page sets min-width:0 on everything; keep links at full width so the row scrolls on phones */
+.nav-links a{font-size:.88rem;color:#6b7280;text-decoration:none;padding:5px 11px;border-radius:8px;font-weight:500;position:relative;display:inline-block;transition:color .15s,background .15s,transform .35s cubic-bezier(.34,1.56,.64,1)}
+.nav-links a:hover{color:#187fc2;background:rgba(24,127,194,.08);transform:translateY(-2px)}
+.nav-links a.nav-active{color:#187fc2;font-weight:600}
+.nav-links a.nav-active::after{content:'';position:absolute;bottom:2px;left:11px;right:11px;height:2px;background:#187fc2;border-radius:1px;animation:nav-underline-in .3s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes nav-underline-in{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}
+.nav-links a.nav-jelly{animation:nav-link-pop .38s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes nav-link-pop{0%{transform:scale(1) translateY(0)}30%{transform:scale(.88) translateY(3px)}100%{transform:scale(1) translateY(0)}}
+.nav-item{position:relative;display:flex;align-items:center}
+.nav-has-sub{display:flex;align-items:center;gap:3px}
+.nav-has-sub::after{content:'▾';font-size:.65em;opacity:.45;margin-top:1px}
+.nav-dropdown{position:absolute;top:100%;left:50%;transform:translateX(-50%) translateY(-6px) scale(.96);background:rgba(255,255,255,.97);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(0,0,0,.08);border-radius:10px;padding:8px 5px 5px;min-width:172px;box-shadow:0 8px 32px rgba(0,0,0,.1);opacity:0;pointer-events:none;transition:opacity .18s,transform .38s cubic-bezier(.34,1.56,.64,1)}
+.nav-item:hover .nav-dropdown{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0) scale(1)}
+.nav-dropdown a{display:block;padding:6px 12px;border-radius:6px;font-size:.83rem;font-weight:500;color:#6b7280;white-space:nowrap;text-decoration:none;transition:color .15s,background .15s;transform:none!important}
+.nav-dropdown a:hover{color:#187fc2;background:rgba(24,127,194,.08)}
+.anc{scroll-margin-top:56px}
+/* narrow screens: the links scroll sideways instead of running off screen; no hover menus on touch */
+@media (max-width:960px){
+  .nav-inner{padding:8px 12px;gap:10px}
+  .nav-logo{font-size:.92rem;flex-shrink:0}
+  .nav-links{min-width:0;overflow-x:auto;padding:2px 0;scrollbar-width:none}
+  .nav-links::-webkit-scrollbar{display:none}
+  .nav-links a{font-size:.75rem;padding:4px 7px;white-space:nowrap}
+  .nav-dropdown,.nav-has-sub::after{display:none}
+}
+</style>
+<nav class="simhand-nav" id="simhand-nav" aria-label="Sections">
+  <div class="nav-inner">
+    <a class="nav-logo" href="#top">SiMHand</a>
+    <div class="nav-links" id="nav-links">
+      <a href="#abstract" data-section="abstract">Abstract</a>
+      <a href="#twin" data-section="twin">Spot the Twin</a>
+      <a href="#method" data-section="method">Method</a>
+      <div class="nav-item">
+        <a href="#results" data-section="results" class="nav-has-sub">Results</a>
+        <div class="nav-dropdown">
+          <a href="#r-main">Main Results</a>
+          <a href="#r-abl">Ablation Study</a>
+          <a href="#r-qual">Qualitative Results</a>
+        </div>
+      </div>
+      <a href="#takeaways" data-section="takeaways">Takeaways</a>
+      <a href="#use" data-section="use">Encoder</a>
+      <a href="#citation" data-section="citation">Citation</a>
+    </div>
+  </div>
+</nav>
 
 <style>
 .intro{position:relative;height:180vh;height:180svh;--hero-p:0;--hero-fit:1;background:#000;color:#fff}
@@ -284,7 +340,7 @@ a{color:var(--blue)}
   <div class="wrap">
     <h2 class="sec-title">Results</h2>
     <p class="lead">A ResNet-50 encoder is pre-trained on in-the-wild hands, then fine-tuned for 3D hand pose estimation on three labeled datasets. With the same 1M pre-training images (Ego-1M), SiMHand lowers the error of PeCLR by:</p>
-    <div class="stats">
+    <div class="stats anc" id="r-main">
       <div class="stat"><b>15%</b><span>FreiHand</span><small>exocentric, green screen and real scenes</small></div>
       <div class="stat"><b>10%</b><span>DexYCB</span><small>exocentric, hand-object interaction</small></div>
       <div class="stat"><b>4%</b><span>AssemblyHands</span><small>egocentric, object assembly</small></div>
@@ -296,7 +352,7 @@ a{color:var(--blue)}
     </div>
     <div class="panels" id="panels"></div>
     <p class="note">MPJPE in mm, lower is better (hover a dot for PCK-AUC). "w/o pre-training" starts from random weights. Table 1 of the paper.</p>
-    <div class="two">
+    <div class="two anc" id="r-abl">
       <div class="panel">
         <h3>Adaptive weighting helps every method</h3>
         <p class="sub">Pre-trained on Ego-100K, fine-tuned on 10% of FreiHand</p>
@@ -311,7 +367,7 @@ a{color:var(--blue)}
         <p class="note">MPJPE in mm on 10% of FreiHand. Flat up to Top-100, worse after. Table 4 of the paper.</p>
       </div>
     </div>
-    <figure class="fig"><img src="static/img/qualitative.jpg" alt="Predicted 3D hand poses on FreiHand and DexYCB for SiMHand, PeCLR, SimCLR and no pre-training, with ground truth"><figcaption>Predictions on FreiHand (left) and DexYCB (right), every method pre-trained on Ego&amp;Exo-2M. Red circles mark occluded parts in DexYCB, where similar hands from other images help.</figcaption></figure>
+    <figure class="fig anc" id="r-qual"><img src="static/img/qualitative.jpg" alt="Predicted 3D hand poses on FreiHand and DexYCB for SiMHand, PeCLR, SimCLR and no pre-training, with ground truth"><figcaption>Predictions on FreiHand (left) and DexYCB (right), every method pre-trained on Ego&amp;Exo-2M. Red circles mark occluded parts in DexYCB, where similar hands from other images help.</figcaption></figure>
   </div>
   <div id="tip" role="status"></div>
 </section>
@@ -670,6 +726,53 @@ footer{border-top:1px solid var(--line);padding:26px 0;color:var(--mute);font-si
     setTimeout(() => { b.textContent = 'Copy'; }, 1600);
   }));
 }
+</script>
+<script>
+/* Navbar: the same behaviour as SiMDex. It drops in once the hero has scrolled away;
+   the section crossing a thin band 40% down the viewport is the active one. */
+(() => {
+  const nav = document.getElementById('simhand-nav');
+  const hero = document.getElementById('top');
+  const box = document.getElementById('nav-links');
+  function updateNav() {
+    const past = window.scrollY >= hero.offsetHeight - 60;
+    nav.classList.toggle('nav-visible', past);
+    nav.classList.toggle('nav-scrolled', past);
+  }
+  window.addEventListener('scroll', updateNav, { passive: true });
+  window.addEventListener('resize', updateNav);
+  updateNav();
+  // On phones the link row scrolls sideways; keep the active link in view
+  function keepVisible(link) {
+    if (box.scrollWidth <= box.clientWidth) return;
+    const lr = link.getBoundingClientRect(), br = box.getBoundingClientRect();
+    box.scrollBy({ left: (lr.left + lr.width / 2) - (br.left + br.width / 2), behavior: 'smooth' });
+  }
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      const link = box.querySelector(`a[data-section="${e.target.id}"]`);
+      if (!link) return;
+      link.classList.toggle('nav-active', e.isIntersecting);
+      if (e.isIntersecting) keepVisible(link);
+    });
+  }, { rootMargin: '-40% 0px -59% 0px' });
+  ['abstract', 'twin', 'method', 'results', 'takeaways', 'use', 'citation'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) obs.observe(el);
+  });
+  box.querySelectorAll('a').forEach(a => {
+    a.addEventListener('click', () => {
+      a.classList.remove('nav-jelly');
+      void a.offsetWidth;
+      a.classList.add('nav-jelly');
+      a.addEventListener('animationend', function onEnd(ev) {
+        if (ev.target !== a) return;
+        a.removeEventListener('animationend', onEnd);
+        a.classList.remove('nav-jelly');
+      });
+    });
+  });
+})();
 </script>
 </body>
 </html>
